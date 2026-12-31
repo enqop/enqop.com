@@ -180,7 +180,7 @@ export class Wakeful implements Place {
     context.fillStyle = "#06090e";
     context.fillRect(0, 0, width, height);
     write("Wakeful", left, 0.24, 0.46, { bold: true });
-    write("Break production. Learn why it broke.", left, 0.82, 0.2, { color: "#c4d0e0" });
+    write("Site reliability training", left, 0.82, 0.2, { color: "#c4d0e0" });
     context.textAlign = "right";
     write(bad ? "Checkout is in trouble" : "Every service is well", width - left, 0.36, 0.22, {
       bold: true,
@@ -250,7 +250,7 @@ export class Wakeful implements Place {
     this.told = false;
     this.down = 0;
     this.host.sound?.fail();
-    this.host.say("Payments is slow now. It isn’t down. Watch what that does to everybody else.");
+    this.host.say("The payment service is slow, but not down. Watch how that affects the other services.");
   }
 
   repair() {
@@ -259,9 +259,9 @@ export class Wakeful implements Place {
     this.host.sound?.mend();
     this.host.note(
       "broke",
-      `You broke the shop, and put it right after ${Math.max(1, Math.round(this.down))} seconds.`,
+      `At Wakeful, you caused an outage and recovered after ${Math.max(1, Math.round(this.down))} seconds.`,
     );
-    this.host.say("Payments is quick again. The line still has to go away by itself.");
+    this.host.say("The payment service has recovered. The queue still has to drain.");
   }
 
   update(delta: number, near: boolean) {
@@ -274,12 +274,12 @@ export class Wakeful implements Place {
     if (system.slow && !this.told && health.waiting > 200) {
       this.told = true;
       this.host.say(
-        "There. One slow building, and the whole valley is going dark. The lever is at the tower in the back.",
+        "One slow dependency has filled the queue, and the lamps are failing. Reset the lever at the back tower.",
       );
     }
     if (this.broken && !system.slow && health.waiting < 30) {
       this.broken = false;
-      this.host.say("The lamps are back. It fell over, and it got up again.");
+      this.host.say("The queue has drained, and the lamps are back.");
     }
     this.next -= delta;
     const due = this.next <= 0;

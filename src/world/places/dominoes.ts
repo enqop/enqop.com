@@ -153,7 +153,7 @@ export class Dominoes {
       walker.launch(5.5);
     host.act("cheer");
     host.say(lines.end);
-    host.note("domino", "You pushed something as tall as a thumb, and waited for what comes after it.");
+    host.note("domino", "At the games, you toppled all eleven dominoes.");
     host.find("dominoes");
   }
 }

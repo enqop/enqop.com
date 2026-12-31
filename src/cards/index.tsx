@@ -1,8 +1,10 @@
+import { ArrowUpRight } from "lucide-react";
 import type * as React from "react";
 import planet from "@/assets/antipode-planet.webp";
+import board from "@/assets/downside.webp";
 import incident from "@/assets/wakeful-incident.webp";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup } from "@/components/ui/toggle-group";
@@ -10,6 +12,7 @@ import { games } from "@/content/arcade";
 import { areas } from "@/content/chain";
 import type { CardId } from "@/content/checks";
 import type { FindId } from "@/content/finds";
+import { DOWNSIDE } from "@/content/links";
 import { compared, measured } from "@/content/measured";
 import { kept } from "@/content/room";
 import { output } from "@/content/rundiff";
@@ -58,31 +61,31 @@ function Wakeful() {
       </Row>
       <Facts
         items={[
-          { term: "To learn from", description: "30 lessons, 35 experiments, 15 incidents" },
+          { term: "Content", description: "30 lessons, 35 experiments, 15 incidents" },
           { term: "Simulated", description: "Kubernetes, PostgreSQL, Redis, a queue, Argo CD, Terraform" },
           { term: "Built with", description: "JavaScript without dependencies. The page is React and Livery" },
         ]}
       />
-      <Part name="No outage is scripted">
+      <Part name="Simulation model">
         <Text>
-          The engine moves about 300 requests a second through queues, workers, connection pools, timeouts and retries.
-          An outage is what happens when more goes in than fits, as it does in production.
+          The engine models about 300 requests a second across queues, workers, connection pools, timeouts and retries.
+          Outages aren’t scripted. They emerge when load exceeds capacity.
         </Text>
         <Text>
-          <Strong>The trade-off:</Strong> it works with rates and not with single requests, so one request can’t be
-          traced from end to end.
-        </Text>
-      </Part>
-      <Part name="Every run can be repeated exactly">
-        <Text>
-          The engine has no clock and no true randomness. When an incident is over, Wakeful plays it again without each
-          of your commands, one at a time, and tells you which of them helped.
+          <Strong>The trade-off:</Strong> it models rates, not individual requests, so a single request can’t be traced
+          end to end.
         </Text>
       </Part>
-      <Part name="Measured against real processes">
+      <Part name="Deterministic replay">
         <Text>
-          I ran the same situations with real servers, NGINX and Traefik, and a test fails when the simulator drifts
-          away from them. The last row is the one it gets wrong, and the documentation says so.
+          The engine uses no wall clock and only seeded randomness. After an incident, Wakeful replays it with each of
+          your commands removed in turn, and reports which ones helped.
+        </Text>
+      </Part>
+      <Part name="Validated against real services">
+        <Text>
+          I ran the same scenarios with real servers, NGINX and Traefik. Tests fail if the simulator drifts from those
+          results. The last row is a known, documented mismatch.
         </Text>
         <div className="surface overflow-clip">
           <Table label="Real processes and the simulator">
@@ -128,22 +131,21 @@ function Antipode() {
       </Row>
       <Facts
         items={[
-          { term: "To learn from", description: "51 lessons, a playground and a command line" },
+          { term: "Content", description: "51 lessons, a playground and a command line" },
           { term: "Simulated", description: "Workers, D1, R2, KV, Durable Objects, Queues, the firewall" },
           { term: "Built with", description: "JavaScript and SQLite. The page is React and Livery" },
         ]}
       />
-      <Part name="Your code really runs">
+      <Part name="Execution model">
         <Text>
-          A lesson asks you to change a Worker, and that Worker is executed in your browser. D1 and Durable Objects are
-          SQLite there, as they are at Cloudflare.
+          Lessons ask you to change a Worker, which then runs in your browser. D1 and Durable Objects are backed by
+          SQLite, as they are at Cloudflare.
         </Text>
         <Text>
-          <Strong>The trade-off:</Strong> I had to write every binding myself, and test that it behaves like the
-          original.
+          <Strong>The trade-off:</Strong> every binding is reimplemented, and tested against the original’s behaviour.
         </Text>
       </Part>
-      <Part name="Checked against the real tools">
+      <Part name="Validated against the real tools">
         <dl className="divide-y divide-separator">
           {compared.map(({ count, what }) => (
             <div key={count} className="grid grid-cols-[6.5rem_1fr] items-baseline gap-3 py-2.5">
@@ -171,9 +173,9 @@ function Rundiff() {
   return (
     <>
       <Text>
-        Nobody reads the full diff of a dependency update. rundiff runs your command with the old and the new version,
-        lets Node record which code was executed, and shows only the changes in it. Across 57 updates of a sample API,{" "}
-        <Strong>217,388 changed lines became 1,305</Strong>.
+        Dependency diffs are usually too large to review. rundiff runs your command with the old and new versions, uses
+        Node’s coverage data to see which code executed, and shows only the changes in it. Across 57 updates of a sample
+        API, <Strong>217,388 changed lines became 1,305</Strong>.
       </Text>
       <Row>
         <Repository name="rundiff" />
@@ -185,7 +187,8 @@ function Rundiff() {
         renderLine={diffLine}
       />
       <Text>
-        <Strong>The limit:</Strong> it can’t judge code that your tests don’t reach, and it tells you when that happens.
+        <Strong>The limit:</Strong> it can’t assess code that the command doesn’t execute, and reports when that
+        happens.
       </Text>
     </>
   );
@@ -196,8 +199,8 @@ function Livery({ theme, onTheme }: CardProps) {
     <>
       <Text>
         Livery is a design system for React, with more than sixty accessible components.{" "}
-        <Strong>None of them has a look of its own.</Strong> A theme is a few lines long, and colour, contrast, corners,
-        depth and type are derived from it, in light and in dark. This site, Wakeful and Antipode are all built with it.
+        <Strong>A theme is a few lines long</Strong>, and colour, contrast, corners, depth and type are derived from it
+        for light and dark mode. This site, Wakeful and Antipode are built with it.
       </Text>
       <Row>
         <Repository name="livery" />
@@ -213,15 +216,13 @@ function Livery({ theme, onTheme }: CardProps) {
           <Ticket />
         </div>
         <Text className="type-small">
-          These are the real components. The page, your clothes, the season and the light in the valley follow the
-          theme.
+          These are the production components. The theme also changes the season, light and clothing in the valley.
         </Text>
       </Part>
-      <Part name="Built for people and agents">
+      <Part name="Enforced by tooling">
         <Text>
-          AI agents write a growing share of interfaces, and without rules they all look alike. Livery puts the rules in
-          the system: a check finds every colour, corner and control that bypasses it, and the documentation is written
-          for developers and agents alike.
+          A command-line check reports every colour, corner and control that bypasses the design system. The
+          documentation is structured for both developers and coding agents.
         </Text>
       </Part>
     </>
@@ -232,8 +233,8 @@ function Games() {
   return (
     <>
       <Text>
-        I design and build browser games: the rules, the feel, the graphics and the sound, with AI throughout the
-        workflow. Each one starts from a single idea that has to be fun before anything is added to it.
+        I design and build browser games, including mechanics, graphics and sound. Each one starts as a single mechanic,
+        and grows only once that works.
       </Text>
       <Part name="Play them here">
         <Facts
@@ -267,29 +268,68 @@ function Games() {
   );
 }
 
+function Downside() {
+  return (
+    <>
+      <Picture
+        src={board}
+        width={864}
+        height={540}
+        focus="50% 50%"
+        alt="A position in Downside on a small orange board. An X waits at the right edge of the top row."
+      />
+      <Row>
+        <ButtonLink href={DOWNSIDE}>
+          Play Downside <ArrowUpRight />
+        </ButtonLink>
+        <Repository name="downside" />
+      </Row>
+      <Text>
+        Drop a mark from any side of the board, and every mark on it falls that way. Four in a row wins, and the board
+        can’t be tipped straight back. It’s a rebuild of a game I wrote in 2019, whose original AI is the first of five
+        opponents.
+      </Text>
+      <Facts
+        items={[
+          { term: "Engine", description: "Rust, compiled to 86 KB of WebAssembly" },
+          { term: "Opponents", description: "Five, from the 2019 minimax to one with a complete solution" },
+          { term: "Neural network", description: "4 KB, trained on 156,000 games of self-play" },
+          { term: "Hosting", description: "Static files, without a server. A two-player game is stored in its link" },
+        ]}
+      />
+      <Part name="Solved">
+        <Text>
+          The first player can force a win on move 19, and no sooner. A separate check verified the strategy against
+          every reply, across 8,228 positions.
+        </Text>
+      </Part>
+    </>
+  );
+}
+
 function DotPage() {
   return (
     <>
       <Text>
-        Dot is my daily briefing. It reads through the night’s technology news, keeps the few stories that matter, and
-        turns them into <Strong>one page that can be read, watched or listened to</Strong> in a few minutes.
+        Dot is my daily technology briefing. It processes overnight news, selects the most relevant stories, and
+        produces <Strong>one page to read, watch or listen to</Strong> in a few minutes.
       </Text>
       <Facts
         items={[
-          { term: "Selection", description: "AI, engineering and security, and why each story matters to an engineer" },
-          { term: "Pictures", description: "Each story is explained by moving dots that take its shape" },
-          { term: "Certainty", description: "Every claim has a source, and a rating of how far it can be trusted" },
+          { term: "Selection", description: "AI, engineering and security, with the relevance of each story" },
+          { term: "Visuals", description: "Particle animations that illustrate each story" },
+          { term: "Certainty", description: "Every claim has a source and a confidence rating" },
           {
             term: "Recall",
-            description: "A question about an earlier story, because repetition is what makes it stay",
+            description: "A question about an earlier story, for spaced repetition",
           },
-          { term: "Audio", description: "The whole page can be read aloud" },
+          { term: "Audio", description: "Full text-to-speech" },
         ]}
       />
-      <Part name="Where it stands">
+      <Part name="Status">
         <Text>
-          I use it every day, and it’s private. The sample here was written for this valley: the stories are true and
-          can be looked up, and the number of headlines is an example.
+          Private, and in daily use. The version in the valley is a sample: its stories are real and sourced, and its
+          headline count is illustrative.
         </Text>
       </Part>
     </>
@@ -303,30 +343,30 @@ function GeoScan({ onVisit }: CardProps) {
         GeoScan is an academic project in two parts:{" "}
         <Strong>an AI system that forecasts crime, and a mobile application</Strong> that goes with it.
       </Text>
-      <Part name="The question">
+      <Part name="Approach">
         <Text>
-          Incidents aren’t spread evenly. They depend on the place, the hour and what happened there before. If a model
-          can learn that pattern, attention can go to a place before something happens, and not only afterwards.
+          Incidents cluster by location, time and history. A model that learns those patterns can help direct attention
+          before an incident, instead of only after it.
         </Text>
       </Part>
-      <Part name="What makes it difficult">
+      <Part name="Technical challenges">
         <Facts
           items={[
-            { term: "Data", description: "Reports are incomplete, and some areas report more than others" },
-            { term: "Time", description: "The same street has a different risk at noon and at night" },
-            { term: "Uncertainty", description: "A forecast is a probability, and has to be shown as one" },
-            { term: "Fairness", description: "It should describe places and hours, and never judge a person" },
+            { term: "Data", description: "Incomplete reports, and uneven reporting between areas" },
+            { term: "Time", description: "Risk at the same location varies by hour" },
+            { term: "Uncertainty", description: "Forecasts are probabilities, and must be presented as such" },
+            { term: "Fairness", description: "Forecasts describe places and times, never individuals" },
           ]}
         />
       </Part>
-      <Part name="Try the idea">
+      <Part name="Demo">
         <Text>
-          The table in the valley shows twelve weeks of reports in a city that doesn’t exist. Walk around it, guess the
-          busiest district at 19:00, and compare your guess with a forecast.
+          The table in the valley shows twelve weeks of reports for a fictional city. Choose the district you expect to
+          be busiest at 19:00, and compare your choice with the forecast.
         </Text>
         <Text className="type-small">
-          The city, its reports and its percentages were made up for this page, and so was the simple formula behind
-          them. GeoScan’s data, models and code are private.
+          The city, reports, percentages and formula in this demo are synthetic. GeoScan’s data, models and code are
+          private.
         </Text>
         <Row>
           <Button variant="outline" onClick={() => onVisit("contact")}>
@@ -342,19 +382,10 @@ function BackRoom() {
   return (
     <>
       <Text>
-        The Back Room is a private catalogue of my apps, games, courses and product ideas. It’s where a project starts,
-        and where I decide whether it deserves more time.
+        The Back Room is my private catalogue of apps, games, courses and product concepts. The repositories are
+        private, so they’re listed here by area.
       </Text>
       <Facts items={kept.map(({ name, text }) => ({ term: name, description: text }))} />
-      <Part name="Before I build something">
-        <Facts
-          items={[
-            { term: "Who", description: "Who has this problem, and what do they do about it today?" },
-            { term: "Why now", description: "What has changed, so that a better answer is possible?" },
-            { term: "Smallest proof", description: "What is the least I can build to find out if I’m wrong?" },
-          ]}
-        />
-      </Part>
     </>
   );
 }
@@ -368,16 +399,15 @@ function Chain() {
           items={[
             { term: "Contracts", description: "Solidity, with Foundry, Hardhat and Chainlink" },
             { term: "Networks", description: "Ethereum, Solana, Ronin and Canton" },
-            { term: "Products", description: "NFTs, blockchain games, and a faucet for Solana" },
-            { term: "Around them", description: "The Web3 frontends and backends that people use" },
+            { term: "Products", description: "Web3 apps, wallets, NFTs and a faucet" },
+            { term: "Integration", description: "Web3 frontends and backends" },
           ]}
         />
       </Part>
-      <Part name="The chain is real">
+      <Part name="How the chain works">
         <Text>
-          Each block holds one area of work and the SHA-256 hash of the block before it, worked out in your browser.
-          Change one word, and every block after it stops matching. Once the chain is whole, each block takes you to a
-          project that shows the work.
+          Each block stores one area of work and the SHA-256 hash of the previous block, computed in your browser.
+          Changing a word invalidates every block after it. Once the chain is valid, each block links to a related page.
         </Text>
       </Part>
     </>
@@ -385,8 +415,8 @@ function Chain() {
 }
 
 const tools = [
-  { name: "upfirst", line: "Finds what is missing in a development setup, fixes it, and starts the app." },
-  { name: "agent-skills", line: "Reusable skills for coding agents, whichever one you use." },
+  { name: "upfirst", line: "Detects and fixes missing parts of a development setup, then starts the app." },
+  { name: "agent-skills", line: "Reusable skills for coding agents, independent of vendor." },
 ] as const;
 
 function Tools() {
@@ -407,42 +437,40 @@ function Making() {
   return (
     <>
       <Text>
-        This valley is written in TypeScript, with React, Three.js and Livery. There is no game engine and there are no
-        3D models: the terrain, the trees, the people, the cloth and the weather are generated in your browser.
+        Written in TypeScript with React, Three.js and Livery, without a game engine or 3D model files. Terrain, trees,
+        characters, cloth and weather are generated in the browser.
       </Text>
       <Facts
         items={[
-          { term: "Grass", description: "152,000 blades that follow you, each with its own fixed place" },
-          { term: "Water", description: "One shader, which works out the reflection of every lamp on the shore" },
-          { term: "Seasons", description: "Each Livery theme sets the leaves, the sky, the weather and your clothes" },
-          { term: "Characters", description: "Posed by code from speed, ground and wind. No recorded animation" },
-          { term: "Movement", description: "120 steps a second, with its own physics, covered by tests" },
-          { term: "Sound", description: "Recorded instruments and footsteps, with music composed while you walk" },
-          { term: "Speed", description: "It measures each frame, and lowers the detail before it gets slow" },
-          { term: "Access", description: "Every page also works by keyboard, without 3D, and without JavaScript" },
+          { term: "Grass", description: "152,000 instanced blades around the camera, with stable positions" },
+          { term: "Water", description: "One shader, with analytic reflections for every lamp on the shore" },
+          { term: "Seasons", description: "Each Livery theme sets foliage, sky, weather and clothing" },
+          { term: "Characters", description: "Procedural animation from speed, terrain and wind" },
+          { term: "Movement", description: "Custom physics at a fixed 120 Hz, covered by tests" },
+          { term: "Sound", description: "Sampled instruments and footsteps, with generative music" },
+          { term: "Speed", description: "Adaptive quality, based on measured frame time" },
+          { term: "Access", description: "Every page works by keyboard, without 3D and without JavaScript" },
+          {
+            term: "Workflow",
+            description: "Developed with AI coding agents. Types, tests and accessibility are checked on every change",
+          },
         ]}
       />
-      <Part name="What is simulated, and what is real">
+      <Part name="Simulated and real parts">
         <Facts
           items={[
             {
               term: "Simulated",
               description:
-                "The agents. They follow a program, and no AI model runs in this page. The repositories at Vulnt, the letters at Misbelief, the city at GeoScan and the changes at the gate are made up",
+                "The agents are scripted, and no AI model runs on this page. The repositories at Vulnt, letters at Misbelief, city at GeoScan and changes at the release gate are sample data",
             },
             {
               term: "Real",
               description:
-                "The queue in the shop, the hashes on the blocks, zooid’s curves, the lines in the meadow and the components at Livery",
+                "The queue model at Wakeful, block hashes, zooid’s curves, rundiff’s line counts and the Livery components",
             },
           ]}
         />
-      </Part>
-      <Part name="How AI was used">
-        <Text>
-          AI agents wrote most of the code. I set the direction, rejected the versions that weren’t good enough, and
-          decided what was released. <Strong>That is how I work with AI on every project.</Strong>
-        </Text>
       </Part>
     </>
   );
@@ -454,103 +482,110 @@ export const cards: Record<CardId, Card> = {
     line: "Senior software engineer in AI, security, blockchain and full-stack product development.",
     Body: Who,
   },
-  contact: { title: "Contact", line: "Let’s build something together.", Body: Contact },
+  contact: { title: "Contact", line: "Roles, projects and questions.", Body: Contact },
   wakeful: {
     title: "Wakeful",
-    line: "Learn how production systems work and fail, from a first server to being on call.",
+    line: "Site reliability training on a simulated production system.",
     status: <Open />,
-    here: "Slow payments down at the lever, and watch how the failure spreads. Then recover.",
+    here: "Slow the payment service down at the lever, watch the failure spread, then recover.",
     Body: Wakeful,
   },
   antipode: {
     title: "Antipode",
-    line: "Learn Cloudflare by running a small observatory on a simulated planet.",
+    line: "Hands-on Cloudflare training in a browser simulation.",
     status: <Open />,
-    here: "Request a page at the desk. Then let the nearest copy answer, and compare the time.",
+    here: "Request a page at the desk, then serve it from the nearest location and compare latency.",
     Body: Antipode,
   },
   meadow: {
     title: "rundiff",
-    line: "Shows which changed lines of a dependency update your project really runs.",
+    line: "Shows which changed lines in a dependency update your project executes.",
     status: <Open />,
-    here: "Each light is a changed line. Run the tests at the desk, and see how many are left.",
+    here: "Each light is a changed line. Run the tests at the desk to keep only the executed ones.",
     Body: Rundiff,
   },
   livery: {
     title: "Livery",
-    line: "A design system for React. One set of components, in the look of any product.",
+    line: "A themeable design system for React.",
     status: <Open />,
-    here: "Step on a theme, and the whole valley wears it. Then climb the buttons.",
+    here: "Step on a theme to apply it to the whole valley.",
     Body: Livery,
   },
   chain: {
     title: "Track record",
-    line: "Nine areas of work, on a chain that can be checked.",
-    here: "One block was changed. Find it by its hash, and the bridge to the Software Factory rises.",
+    line: "Nine areas of experience.",
+    here: "One block was altered. Find it by its hash to raise the bridge to the Software Factory.",
     Body: Chain,
   },
-  tools: { title: "Open-source tools", line: "Small tools for developers and their agents.", Body: Tools },
+  tools: { title: "Open-source tools", line: "Developer and agent tooling.", Body: Tools },
   factory: {
     title: "Software Factory",
-    line: "Autonomous software engineering: agents that build, test and release, and know when to ask.",
+    line: "Autonomous software engineering, with verified and controlled releases.",
     status: <InProgress />,
-    here: "Order a Ferris wheel, lanterns or an aurora at the desk, and follow the agents until it stands over the lake.",
+    here: "Place an order at the desk, and follow it from specification to release.",
     Body: Factory,
   },
   feint: {
     title: "Feint",
-    line: "Checks whether people still read what they allow their coding agent to do.",
+    line: "Measures whether people review the permissions they give coding agents.",
     status: <Open />,
-    here: "Answer the agents’ requests at the gate. One of them is a fake.",
+    here: "Review the agents’ requests at the gate. One of them is a test.",
     Body: Feint,
   },
   misbelief: {
     title: "Misbelief",
-    line: "Learn cybersecurity by attacking real systems, and then repairing them.",
+    line: "Hands-on cybersecurity training: exploit, understand, fix.",
     status: <InDevelopment />,
-    here: "Read a letter that isn’t yours, find the mistake in the code, and repair it.",
+    here: "Exploit an access control flaw, find it in the code, and fix it.",
     Body: Misbelief,
   },
   vulnt: {
     title: "Vulnt",
     wide: true,
-    line: "Finds what is vulnerable in every repository you own, and which fixes are ready to merge.",
+    line: "Vulnerability scanning and fix triage across all your repositories.",
     status: <Open />,
-    here: "Scan the street from the lighthouse, and then merge what is ready.",
+    here: "Scan the repositories from the lighthouse, then merge the fixes that are ready.",
     Body: Vulnt,
   },
   zooid: {
     title: "zooid",
-    line: "A living creature, made of everyone who stars its repository.",
+    line: "A generative creature that grows with its GitHub community.",
     status: <Open />,
-    here: "Walk to the end of the pier and take its arm. It flies you over the valley.",
+    here: "Go to the end of the pier for a flight over the valley.",
     Body: Zooid,
   },
-  yard: { title: "Outside of work", line: "Running, sport, chess and puzzles.", Body: OffTheClock },
+  yard: { title: "Outside of work", line: "Sport, chess and puzzles.", Body: OffTheClock },
   arcade: {
     title: "Games",
-    line: "Browser games, designed and built around one idea each.",
+    line: "Browser game design and development.",
     status: <Badge tone="success">Playable here</Badge>,
     here: "Take a free kick on the pitch, or pick up the phone by the wall.",
     Body: Games,
+  },
+  downside: {
+    title: "Downside",
+    line: "Tic-tac-toe where you choose which side is down.",
+    status: <Open />,
+    here: "Walk to any side of the tray, and drop an X. Each of the three positions has one winning move.",
+    Body: Downside,
   },
   geoscan: {
     title: "GeoScan",
     line: "AI-powered crime forecasting, with a mobile application.",
     status: <Private>Academic project, private</Private>,
-    here: "Show twelve weeks of reports on the table, and guess what the forecast will say.",
+    here: "Run twelve weeks of reports on the table, and compare your prediction with the forecast.",
     Body: GeoScan,
   },
   dot: {
     title: "Dot",
-    line: "A personal daily briefing, made overnight.",
+    line: "An automated daily technology briefing.",
     status: <Private>Private, in daily use</Private>,
-    here: "Make today’s page at the desk, read it, and answer its question.",
+    here: "Generate a sample page at the desk, and read it.",
     Body: DotPage,
   },
   room: {
     title: "Back Room",
-    line: "Where projects begin.",
+    line: "Private projects and product concepts.",
     status: <Private />,
     Body: BackRoom,
   },

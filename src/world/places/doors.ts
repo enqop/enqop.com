@@ -115,7 +115,7 @@ export class Doors {
         write(`The bear says (${Math.min(this.round + 1, rounds.length)} of ${rounds.length})`, 0.3, 0.12, 0.2, {
           color: "#c9a27a",
         });
-        const said = claims?.map(({ text }) => text) ?? ["Nothing. He is thinking about his life."];
+        const said = claims?.map(({ text }) => text) ?? ["Solved."];
         const size = said.length > 1 ? 0.28 : 0.36;
         said.forEach((text, index) => {
           write(text, 0.3, 0.44 + index * 0.37, size, { bold: true, wide: 6.6, color: "#ffe7c4" });
@@ -170,7 +170,7 @@ export class Doors {
       host.sound?.pass();
       host.act("cheer");
       host.say(lines.won);
-      host.note("bear", "You found the honey, because somebody lied to you every time.");
+      host.note("bear", "At the games, you solved all three doors.");
       host.find("bear");
     } else if (who === this.bear) {
       host.sound?.fail();

@@ -1,4 +1,13 @@
-import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, Points, Vector3 } from "three";
+import {
+  BufferGeometry,
+  CustomBlending,
+  Float32BufferAttribute,
+  Group,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  Points,
+  Vector3,
+} from "three";
 import { finish, noise, paint } from "../air";
 import { Kit, type Materials, Sign } from "../kit";
 import type { Glow } from "../lamps";
@@ -19,6 +28,7 @@ const vertex = /* glsl */ `
   uniform vec3 middle;
   uniform vec3 feet;
   varying vec3 tone;
+  varying float cover;
   ${noise}
   void main() {
     vec3 at = position;
@@ -35,9 +45,12 @@ const vertex = /* glsl */ `
     vec4 seen = viewMatrix * vec4(at, 1.0);
     float glow = mix((0.25 + 1.3 * pow(noise(at.xz * 0.22 + time * 0.22), 2.0)) * (0.4 + nature.y), mix(0.0, 2.4, nature.x), done);
     glow += front * 1.4;
-    tone = mix(vec3(0.055, 0.17, 0.30), vec3(0.34, 1.0, 0.60), done * nature.x) * glow * (1.0 - bright * 0.75);
+    vec3 night = mix(vec3(0.055, 0.17, 0.30), vec3(0.34, 1.0, 0.60), done * nature.x) * glow;
+    vec3 noon = mix(vec3(0.02, 0.20, 0.62), vec3(0.0, 0.42, 0.20), done * nature.x);
+    cover = bright * min(1.0, glow) * 0.9;
+    tone = mix(night, noon * cover, smoothstep(0.0, 0.6, bright));
     float size = mix(0.026 + 0.022 * nature.y, 0.15, done * nature.x);
-    gl_PointSize = clamp(size * 950.0 / -seen.z, 0.9, 26.0) * density;
+    gl_PointSize = clamp(size * 950.0 / -seen.z, 0.9, 26.0) * density * (1.0 - 0.35 * bright);
     tone *= clamp(size * 950.0 / -seen.z, 0.12, 1.0) * smoothstep(210.0, 40.0, -seen.z);
     gl_Position = projectionMatrix * seen;
     if (glow < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -45,9 +58,13 @@ const vertex = /* glsl */ `
 `;
 const fragment = /* glsl */ `
   varying vec3 tone;
+  varying float cover;
   void main() {
     float far = length(gl_PointCoord - 0.5) * 2.0;
-    gl_FragColor = vec4(tone * (pow(max(1.0 - far, 0.0), 1.6)), 1.0);
+    float soft = pow(max(1.0 - far, 0.0), 1.6);
+    // At night it only adds light. By day it is a dot with a colour, or nobody would see it.
+    float solid = smoothstep(1.0, 0.7, far) * cover;
+    gl_FragColor = vec4(mix(tone * soft, tone * solid, step(0.001, cover)), solid);
     ${finish}
   }
 `;
@@ -93,7 +110,9 @@ export class Meadow implements Place {
         fragmentShader: fragment,
         transparent: true,
         depthWrite: false,
-        blending: AdditiveBlending,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
       }),
     );
     this.lights.frustumCulled = false;
@@ -103,6 +122,13 @@ export class Meadow implements Place {
     const y = land.height(desk.x, desk.z);
     kit.block([1.3, 1.05, 0.5], iron, desk.x, y - 0.05, desk.z, 0.78);
     kit.box([1.4, 0.05, 0.58], brass, desk.x, y + 1, desk.z, 0.78);
+    const screen = new Sign(shared, 1, 0.56, ({ context, width, height, write }) => {
+      context.fillStyle = "#0a0f16";
+      context.fillRect(0, 0, width, height);
+      write("$ rundiff npm test", 0.07, 0.08, 0.085, { mono: true, color: "#6bffaa" });
+    }).at(desk.x, y + 1.42, desk.z, 0.78 + Math.PI, 0);
+    kit.box([1.08, 0.64, 0.05], iron, desk.x + 0.03, y + 1.1, desk.z + 0.03, 0.78);
+    this.group.add(screen.mesh);
     this.board = new Sign(
       shared,
       3.4,
@@ -116,7 +142,7 @@ export class Meadow implements Place {
         write("rundiff", 0.2, 0.1, 0.19, { bold: true });
         write(count, 0.2, 0.36, 0.42, { bold: true });
         write(
-          this.run ? "changed lines that the project really runs" : "changed lines in 57 updates. Who reads them?",
+          this.run ? "changed lines that the tests execute" : "changed lines in 57 dependency updates",
           0.2,
           0.93,
           0.13,
@@ -157,7 +183,7 @@ export class Meadow implements Place {
     const { host } = this;
     if (!this.run) return host.sound?.tick(false);
     host.sound?.sweep();
-    if (!this.told) host.say("Watch. It runs the project, and only keeps the lines that ran.");
+    if (!this.told) host.say("rundiff runs the tests, and keeps only the changed lines that executed.");
   }
 
   set density(density: number) {
@@ -172,7 +198,7 @@ export class Meadow implements Place {
     if (this.share < 1 || this.told) return;
     this.told = true;
     const { host } = this;
-    host.note("read", "You read the 1,305 lines that matter, out of 217,388.");
-    host.say("1,305 out of 217,388. That is a change somebody can really read.");
+    host.note("read", "At rundiff, you reduced 217,388 changed lines to 1,305.");
+    host.say("1,305 of 217,388 changed lines were executed.");
   }
 }

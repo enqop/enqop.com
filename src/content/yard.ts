@@ -4,22 +4,22 @@ export const problems = [
     ask: "You climb a staircase of 10 steps, and take 1 or 2 at a time. How many different ways are there?",
     answers: ["89", "55"],
     right: 0,
-    why: "Accepted. Each step can be reached from the two before it, so it is Fibonacci again. It’s always Fibonacci.",
+    why: "Accepted. Each step can be reached from the two before it, so the count follows Fibonacci.",
   },
   {
     ask: "n is up to 1,000,000, and there is one second. Which one is accepted?",
     answers: ["for i, for j", "sort, then once"],
     right: 1,
-    why: "Accepted. A million times a million is a very long second.",
+    why: "Accepted. Sorting takes about 20 million steps. The nested loop takes a trillion.",
   },
   {
     ask: "100 lamps are off. 100 people walk by, and person k flips every k-th lamp. How many are on?",
     answers: ["50", "10"],
     right: 1,
-    why: "Accepted. Only square numbers have an odd number of divisors. Three balloons, and nobody else in the room has three.",
+    why: "Accepted. Only square numbers have an odd number of divisors. That’s all three problems.",
   },
 ] as const;
-export const wrong = "Wrong answer. In a real contest, that is twenty minutes.";
+export const wrong = "Wrong answer. In a contest, that’s a 20-minute penalty.";
 
 export type Piece = "king" | "queen" | "rook" | "knight" | "pawn";
 export interface Man {
@@ -62,26 +62,26 @@ export const tries: readonly Move[] = [
     to: "g8",
     name: "Queen to g8",
     answer: { from: "f8", to: "g8" },
-    said: "The queen is gone. But the rook had to take her, and now the king can’t get out. One more move.",
+    said: "The rook has to take the queen, and now blocks its own king. One more move.",
   },
   {
     from: "h6",
     to: "f7",
     name: "Knight to f7",
     answer: { from: "f8", to: "f7" },
-    said: "The rook takes the knight. It was the right square, one move too early.",
+    said: "The rook takes the knight. Right square, one move too early.",
   },
   {
     from: "c4",
     to: "c8",
     name: "Queen to c8",
     answer: { from: "f8", to: "c8" },
-    said: "The rook takes the queen, and you have nothing for her. Again.",
+    said: "The rook takes the queen, without compensation. Try again.",
   },
 ];
 export const mate: Move = {
   from: "h6",
   to: "f7",
   name: "Knight to f7",
-  said: "Checkmate. The king is locked in by his own people. It’s called a smothered mate.",
+  said: "Checkmate. A smothered mate: the king is blocked by its own pieces.",
 };

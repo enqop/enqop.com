@@ -153,7 +153,7 @@ export class Follower {
     this.told = new Sign(shared, 5, 1.3, ({ write }) => {
       write("1 New Follower", 0.38, 0.08, 0.46, { bold: true, color: "#bfe4ff" });
       write(
-        this.best ? `Best picture: ${this.best} followers` : "Pick up the phone, and don’t look back",
+        this.best ? `Best picture: ${this.best} followers` : "Pick up the phone, and keep walking",
         0.4,
         0.72,
         0.25,

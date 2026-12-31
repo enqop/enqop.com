@@ -23,13 +23,13 @@ import type { Host, Place, Thing } from "../thing";
 
 /** What each arm of the signpost says, and where it points. */
 const arms = [
-  { to: { x: 22, z: 42 }, field: "A living repository", name: "zooid" },
-  { to: spots.misbelief, field: "Learning security", name: "Misbelief" },
-  { to: spots.feint, field: "Security in the age of agents", name: "Feint" },
+  { to: { x: 22, z: 42 }, field: "Generative art", name: "zooid" },
+  { to: spots.misbelief, field: "Security training", name: "Misbelief" },
+  { to: spots.feint, field: "Agent oversight", name: "Feint" },
   { to: spots.vulnt, field: "Developer security", name: "Vulnt" },
   { to: spots.island, field: "Autonomous engineering", name: "Software Factory" },
   { to: spots.wakeful, field: "Reliability, databases, SRE", name: "Wakeful" },
-  { to: spots.antipode, field: "Cloud and networks", name: "Antipode" },
+  { to: spots.antipode, field: "Cloud and edge", name: "Antipode" },
   { to: spots.livery, field: "Design systems", name: "Livery" },
   { to: spots.arcade, field: "Game design", name: "Games" },
 ] as const;
@@ -172,15 +172,37 @@ export class Cabin implements Place {
       this.group.add(sign.mesh, back);
     });
 
-    // The mailbox has a flag that is always up.
-    const mail = { x: 5.2, z: 133.5 };
+    // The mailbox stands beside the path. Its front looks to whoever comes from there.
+    const mail = { x: 7.6, z: 131.4 };
     const ground = land.height(mail.x, mail.z);
-    kit.box([0.1, 1.05, 0.1], wood, mail.x, ground, mail.z);
-    kit.block([0.34, 0.34, 0.58], pale, mail.x, ground + 1.05, mail.z, 0.3, 0.12);
-    const flag = new Mesh(new BoxGeometry(0.03, 0.34, 0.12), createGlow(shared, 0xff5a1f, 1.4));
-    flag.position.set(mail.x + 0.2, ground + 1.5, mail.z);
-    this.group.add(flag);
-    this.glows.push({ at: new Vector3(mail.x + 0.4, ground + 2, mail.z - 0.4), strength: 0.22 });
+    const to = Math.PI + 0.55;
+    const front = (right: number, ahead: number) =>
+      [
+        mail.x + Math.cos(to) * right + Math.sin(to) * ahead,
+        mail.z - Math.sin(to) * right + Math.cos(to) * ahead,
+      ] as const;
+    kit.add(new CylinderGeometry(0.5, 0.58, 0.24, 24), stone, mail.x, ground + 0.06, mail.z);
+    kit.block([0.18, 1.1, 0.18], wood, mail.x, ground, mail.z, to);
+    kit.block([0.62, 0.42, 1], pale, mail.x, ground + 1.08, mail.z, to, 0.04);
+    kit.add(new CylinderGeometry(0.31, 0.31, 1, 28).rotateX(Math.PI / 2), pale, mail.x, ground + 1.49, mail.z, to);
+    const [doorX, doorZ] = front(0, 0.5);
+    kit.box([0.52, 0.52, 0.04], iron, doorX, ground + 1.13, doorZ, to, 0.02);
+    kit.box([0.36, 0.05, 0.06], brass, doorX, ground + 1.45, doorZ, to, 0.02);
+    const flag = new Mesh(new BoxGeometry(0.04, 0.5, 0.22), createGlow(shared, 0xff5a1f, 1.3));
+    const [flagX, flagZ] = front(0.36, 0.1);
+    flag.position.set(flagX, ground + 1.86, flagZ);
+    flag.rotation.y = to;
+    const [boardX, boardZ] = front(-1.5, 0);
+    kit.block([0.12, 1.3, 0.12], wood, boardX, ground - 0.1, boardZ, to);
+    kit.box([1.9, 0.86, 0.08], dark, boardX, ground + 1.1, boardZ, to);
+    const [faceX, faceZ] = front(-1.5, 0.06);
+    const words = new Sign(shared, 1.8, 0.8, ({ write }) => {
+      write("Contact", 0.08, 0.06, 0.26, { bold: true, color: "#fff3dc" });
+      write("Roles, projects and questions", 0.08, 0.47, 0.112, { color: "#d9c8ae" });
+    }).at(faceX, ground + 1.52, faceZ, to);
+    this.group.add(flag, words.mesh);
+    const [lightX, lightZ] = front(-0.6, 1.1);
+    this.glows.push({ at: new Vector3(lightX, ground + 2.5, lightZ), strength: 0.5 });
 
     // One rail, and a coat for every theme of Livery.
     const rail = { x: 7.6, z: 139.5 };
@@ -212,22 +234,68 @@ export class Cabin implements Place {
     });
     this.glows.push({ at: new Vector3(rail.x - 1.1, under + 2.7, rail.z), strength: 0.4 });
 
-    // A bench with the small tools on it.
-    const bench = { x: -1.6, z: 147.5 };
-    kit.block([2.4, 0.1, 0.8], wood, bench.x, y + 0.82, bench.z);
-    for (const side of [-1, 1]) kit.box([0.1, 0.82, 0.7], wood, bench.x + side * 1.05, y, bench.z);
-    const small = createGlow(shared, 0x66c6ff, 0.9);
-    ["upfirst", "agent-skills"].forEach((name, index) => {
-      const x = bench.x - 0.5 + index;
-      kit.box([0.34, 0.22, 0.26], iron, x, y + 0.92, bench.z + 0.1);
-      const lit = new Mesh(new BoxGeometry(0.26, 0.02, 0.02), small);
-      lit.position.set(x, y + 1.05, bench.z - 0.035);
-      const label = new Sign(shared, 0.62, 0.14, ({ write }) => {
-        write(name, 0.03, 0.015, 0.085, { mono: true });
-      }).at(x + 0.12, y + 1.26, bench.z, Math.PI);
-      this.group.add(lit, label.mesh);
+    // The small tools have a workbench with a roof. It is open to the path in the north.
+    const bench = { x: -0.5, z: 147.7 };
+    const wall = bench.z + 0.62;
+    kit.block([4.4, 0.1, 0.95], wood, bench.x, y + 0.86, bench.z);
+    for (const side of [-1, 1]) {
+      kit.box([0.12, 0.86, 0.8], wood, bench.x + side * 1.9, y, bench.z);
+      kit.block([0.16, 3.1, 0.16], wood, bench.x + side * 2.25, y - 0.2, bench.z - 0.75);
+      kit.block([0.16, 3.4, 0.16], wood, bench.x + side * 2.25, y - 0.2, wall);
+    }
+    kit.block([4.5, 3, 0.1], wood, bench.x, y, wall + 0.05);
+    kit.add(new BoxGeometry(5.1, 0.12, 2.3), dark, bench.x, y + 3.06, bench.z - 0.1, 0, -0.14);
+    kit.box([4.7, 0.62, 0.12], dark, bench.x, y + 2.32, bench.z - 0.86);
+    const over = new Sign(shared, 4.4, 0.5, ({ context, width, write }) => {
+      context.textAlign = "center";
+      write("Open-source tools", width / 2, 0.04, 0.34, { bold: true, color: "#fff3dc" });
+    }).at(bench.x, y + 2.62, bench.z - 0.93, Math.PI);
+    this.group.add(over.mesh);
+    // Two screens, and what is needed to repair something.
+    (
+      [
+        ["upfirst", "Detects and fixes missing parts of a development setup"],
+        ["agent-skills", "Reusable skills for coding agents"],
+      ] as const
+    ).forEach(([name, about], index) => {
+      const x = bench.x + 1.05 - index * 2.1;
+      kit.box([1.94, 1.06, 0.08], iron, x, y + 1.14, wall - 0.06);
+      const screen = new Sign(
+        shared,
+        1.84,
+        0.96,
+        ({ context, width, height, write }) => {
+          context.fillStyle = "#0a0f16";
+          context.fillRect(0, 0, width, height);
+          context.fillStyle = "#66c6ff";
+          context.fillRect(0, 0, width, 0.03);
+          write(name, 0.1, 0.12, 0.2, { mono: true, bold: true });
+          write(about, 0.1, 0.44, 0.125, { color: "#b9c4d4", wide: 1.66 });
+        },
+        { clear: false },
+      ).at(x, y + 1.67, wall - 0.11, Math.PI);
+      this.group.add(screen.mesh);
     });
-    this.glows.push({ at: new Vector3(bench.x, y + 2.1, bench.z - 0.5), strength: 0.35 });
+    kit.box([0.62, 0.26, 0.32], brass, bench.x - 1.5, y + 0.96, bench.z - 0.1, 0.2, 0.04);
+    kit.add(
+      new CylinderGeometry(0.02, 0.02, 0.5, 8).rotateZ(Math.PI / 2),
+      iron,
+      bench.x - 1.5,
+      y + 1.3,
+      bench.z - 0.1,
+      0.2,
+    );
+    kit.box([0.6, 0.03, 0.4], iron, bench.x + 0.1, y + 0.96, bench.z - 0.1, -0.15);
+    for (const [u, turn, long] of [
+      [1.1, 0.5, 0.5],
+      [1.45, -0.3, 0.42],
+      [1.7, 0.15, 0.36],
+    ] as const)
+      kit.box([0.06, 0.04, long], iron, bench.x + u, y + 0.96, bench.z - 0.12, turn, 0.015);
+    const lamp = new Mesh(new BoxGeometry(3.4, 0.05, 0.1), createGlow(shared, 0xffd9a0, 1.5));
+    lamp.position.set(bench.x, y + 2.5, bench.z - 0.55);
+    this.group.add(lamp);
+    this.glows.push({ at: new Vector3(bench.x, y + 2.2, bench.z - 0.7), strength: 0.8 });
     kit.build(this.group);
     this.solids = kit.solids;
 

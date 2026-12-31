@@ -196,7 +196,7 @@ export class FreeKick {
         const kept = mutators
           .filter(({ id }) => this.has.has(id))
           .map(({ id, name }) => `${name} ×${this.has.get(id)}`);
-        write(kept.length ? kept.join("   ") : "Score, and choose a change that stays", 0.45, 2.6, 0.36, {
+        write(kept.length ? kept.join("   ") : "Score to choose a modifier", 0.45, 2.6, 0.36, {
           color: kept.length ? "#ffd23f" : "#ffffff",
           wide: width - 0.8,
         });
@@ -300,7 +300,7 @@ export class FreeKick {
       ];
       if (this.offer[0] === this.offer[1]) this.offer[1] = mutators.find((one) => one !== this.offer[0]) ?? mutators[1];
       host.say(this.kicks === 1 ? lines.first : this.now > 3 ? lines.many(this.now) : lines.goal);
-      host.note("kick", "You bent a ball around a wall.");
+      host.note("kick", "On the pitch, you scored a free kick.");
     } else {
       this.lives--;
       this.state = "aim";

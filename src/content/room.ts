@@ -5,17 +5,17 @@ export interface Kept {
 
 /** What hangs in the red room. Each of them is a kind of work, and none of them names a customer. */
 export const kept: readonly Kept[] = [
-  { name: "Learning platforms", text: "Teachers, lessons, calendars and bookings." },
-  { name: "Blockchain", text: "Smart contracts, NFTs, blockchain games, and a faucet on Solana." },
+  { name: "Learning platforms", text: "Lessons, teacher booking, calendars and scheduling." },
+  { name: "Blockchain", text: "Smart contracts, web3 apps, wallets, NFTs and a faucet." },
   { name: "Mobile apps", text: "Android and iOS, native and cross-platform." },
-  { name: "Commerce", text: "Shopify storefronts, and the search and analytics around them." },
-  { name: "Product ideas", text: "Who needs it, what it replaces, and what it would take to build." },
+  { name: "Commerce", text: "Shopify storefronts, technical SEO and analytics." },
+  { name: "Product ideas", text: "Concepts in research and prototyping." },
 ];
 
 export const room = {
   hello: [
-    "You found the Back Room. It isn’t on the signpost.",
-    "The real one is private. It’s where Enrique keeps apps, games, courses and ideas while they take shape.",
+    "This is the Back Room.",
+    "It represents Enrique’s private catalogue of apps, games, courses and product concepts.",
   ],
-  sit: "Several of the projects out in the valley started in a room like this.",
+  sit: "Several projects in the valley started in this catalogue.",
 } as const;

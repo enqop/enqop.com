@@ -15,6 +15,7 @@ const DRINK = 9;
 export function Ticket() {
   const [seat, setSeat] = React.useState<string>("floor");
   const [drink, setDrink] = React.useState(true);
+  const [bought, setBought] = React.useState(false);
   const price = seats.find(({ value }) => value === seat)?.price ?? seats[0].price;
   return (
     <div className="flex h-full flex-col gap-5 p-5">
@@ -23,7 +24,9 @@ export function Ticket() {
           <p className="type-heading">Night Train</p>
           <p className="type-small mt-0.5 text-muted-foreground">Friday, 20:30</p>
         </div>
-        <Badge tone="success">On sale</Badge>
+        <span role="status">
+          <Badge tone={bought ? "neutral" : "success"}>{bought ? "Purchased" : "On sale"}</Badge>
+        </span>
       </div>
       <ToggleGroup
         label="Seat"
@@ -36,7 +39,9 @@ export function Ticket() {
         <p className="type-figure">
           $<RollingNumber value={price + (drink ? DRINK : 0)} />
         </p>
-        <Button variant="secondary">Buy ticket</Button>
+        <Button variant="secondary" onClick={() => setBought((before) => !before)}>
+          {bought ? "Cancel ticket" : "Buy ticket"}
+        </Button>
       </div>
     </div>
   );

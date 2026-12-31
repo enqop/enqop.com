@@ -183,7 +183,7 @@ export class Factory implements Place {
         id: "approve",
         at: new Vector3(0, HALL.floor + 1, 0),
         reach: 20,
-        label: () => (this.stage === "asking" ? "Approve the morning" : undefined),
+        label: () => (this.stage === "asking" ? "Approve the release" : undefined),
         use: () => this.approve(),
       },
     ];
@@ -229,6 +229,22 @@ export class Factory implements Place {
     this.host.sound?.rise();
     this.host.say(gate.approved);
     this.go("up");
+  }
+
+  /** Takes whoever approved to the middle of the lift, and up with it, however slow the computer is. */
+  private carry(delta: number, top: number) {
+    const { walker } = this.host;
+    const out = Math.hypot(walker.x, walker.z);
+    const inside = LIFT - 0.9;
+    if (out > inside) {
+      const share = (this.time > 1.4 ? inside : out + (inside - out) * Math.min(1, delta * 4)) / out;
+      walker.x *= share;
+      walker.z *= share;
+    }
+    if (this.time < 1.4 || walker.y >= top) return;
+    walker.y = top;
+    walker.vy = 0;
+    walker.grounded = true;
   }
 
   /** Everything they say while they look at somebody. */
@@ -293,8 +309,11 @@ export class Factory implements Place {
       }
       default:
     }
+    if (this.stage === "up") this.carry(delta, top);
     this.floor.top = top;
     this.lift.position.y = top;
+    // Whatever happened on the way, nobody stays under the lake.
+    if (this.stage === "risen" && host.walker.y < -12) host.walker.place(0, 0);
     const { x, y, z } = host.walker;
     air.target.value.set(x, y - HALL.floor + 1.6, z);
   }

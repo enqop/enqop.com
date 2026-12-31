@@ -210,7 +210,7 @@ export class Livery implements Place {
       0.9,
       ({ context, width, write }) => {
         context.textAlign = "center";
-        write("Step on a theme. The whole valley wears it.", width / 2, 0.12, 0.44, { bold: true, wide: 13 });
+        write("Step on a theme to apply it to the valley.", width / 2, 0.12, 0.44, { bold: true, wide: 13 });
       },
       { sky: true },
     );
@@ -313,7 +313,7 @@ export class Livery implements Place {
     context.fillRect(0, 0, width, height);
     write("Livery", 0.8, 0.32, 1.35, { bold: true, family: display, color: css.foreground });
     write("Design system for React", 0.85, 2.02, 0.46, { bold: true, family: body, color: css.foreground });
-    write("One set of components, in any look.", 0.85, 2.68, 0.3, {
+    write("A themeable design system for React.", 0.85, 2.68, 0.3, {
       family: body,
       color: css.quiet,
       wide: 7,
@@ -363,7 +363,7 @@ export class Livery implements Place {
 
     box(7.8, 0.8, 7.4, 7, corner * control, css.card, css.edge);
     write("Deployments", 8.3, 1.12, 0.54, { bold: true, family: display, color: css.foreground });
-    quiet("The same parts, put together for a product", 8.3, 1.92, 0.28);
+    quiet("The same components in a product", 8.3, 1.92, 0.28);
     for (const [index, [who, what, state]] of (
       [
         ["web", "Faster checkout", "Live"],

@@ -25,34 +25,34 @@ export function Factory({ onVisit }: FlagshipProps) {
   return (
     <>
       <Text>
-        Agents can already write code all night. The open problem is knowing which of it can be released while everybody
-        is asleep. <Strong>Software Factory is my attempt to solve that</Strong>: agents that take a goal, build it,
-        test each other’s work, and earn more autonomy only with evidence.
+        Coding agents produce changes faster than teams can verify them.{" "}
+        <Strong>Software Factory automates the path from goal to release</Strong>: agents plan, build and independently
+        verify each change, and their autonomy depends on evidence.
       </Text>
-      <Part name="From a sentence to a release">
+      <Part name="Pipeline">
         <Facts items={floors.map(({ name, task }) => ({ term: name, description: task }))} />
         <Text>
-          You can follow this in the tower. Place an order at the desk, and each floor lights up while its agents work.
-          One test fails on the way, and the work goes back a floor before it goes up again.
+          The tower in the valley demonstrates the pipeline. Each floor is a stage, and a failed test returns the work
+          to the previous stage.
         </Text>
       </Part>
-      <Part name="Take the night shift">
-        <Text>Seven changes came in overnight. Release each one, or keep it for a person.</Text>
+      <Part name="Release gate demo">
+        <Text>Seven changes are waiting. Release each one, or hold it for human review.</Text>
         <Night />
       </Part>
-      <Part name="What decides">
+      <Part name="Release criteria">
         <Facts
           items={[
-            { term: "Reversible", description: "It can go live alone, and be taken back just as fast" },
-            { term: "Proven", description: "The evidence comes from somebody other than the one who built it" },
-            { term: "Neither", description: "It waits for a person" },
+            { term: "Reversible", description: "The change can be rolled back quickly and completely" },
+            { term: "Verified", description: "The evidence comes from an agent other than the author" },
+            { term: "Otherwise", description: "Held for human review" },
           ]}
         />
       </Part>
-      <Part name="Where it stands">
+      <Part name="Status">
         <Text>
-          This is in progress. I’m designing and building it now, and the repository will follow. The tower, its agents
-          and these seven changes are a <Strong>simulation of the idea</Strong>, and not a recording of the product.
+          In active development, and the repository will follow. The tower, its agents and these seven changes are a{" "}
+          <Strong>simulation of the concept</Strong>, not output from the product.
         </Text>
         <Ask onVisit={onVisit} />
       </Part>
@@ -64,12 +64,12 @@ export function Feint({ onVisit }: FlagshipProps) {
   return (
     <>
       <Text>
-        A coding agent asks for permission all day, and nearly all of it is harmless. After a while, people approve
-        without reading. <Strong>Feint slips a fake risky request in among Claude Code’s real ones</Strong>, about once
-        or twice a day, to see whether you still read it.
+        Coding agents request permission so often that people start approving without reading.{" "}
+        <Strong>Feint adds a fake risky request to Claude Code’s real ones</Strong>, about once or twice a day, to
+        measure whether it gets caught.
       </Text>
       <CodeBlock
-        title="Would you have noticed?"
+        title="Example request"
         code="npm test && kubectl delete namespace payments-4417 --wait=false"
         lineNumbers={false}
         className="[&_code]:w-full [&_code]:whitespace-pre-wrap"
@@ -77,37 +77,35 @@ export function Feint({ onVisit }: FlagshipProps) {
       <Row>
         <Repository name="feint" />
       </Row>
-      <Part name="What happens then">
+      <Part name="How it works">
         <Facts
           items={[
-            { term: "You refuse", description: "You caught it, and it tells you so" },
-            { term: "You allow", description: "It tells you at once. Nothing runs" },
-            { term: "The targets", description: "All made up. A guard stops any command that names one of them" },
-            { term: "The results", description: "They stay on your computer" },
+            { term: "Refused", description: "Recorded as caught" },
+            { term: "Allowed", description: "Reported immediately, and nothing runs" },
+            { term: "Targets", description: "Fictional, with a guard that blocks any command naming one" },
+            { term: "Results", description: "Stored on your computer" },
           ]}
         />
       </Part>
-      <Part name="Why">
+      <Part name="Background">
         <Text>
-          In a study by Anthropic, 1,053 people were each shown one dangerous command. 13.6% of them caught it. So “a
-          person approves it” is only a safeguard if that person is still reading.
+          In a study by Anthropic, 1,053 people were each shown one dangerous command, and 13.6% caught it. Human
+          approval is only an effective control when requests are actually reviewed.
         </Text>
       </Part>
-      <Part name="The larger question">
-        <Text>Feint is part of my wider work on security and privacy, now that software acts on its own.</Text>
+      <Part name="Wider work">
+        <Text>Feint is part of my work on security and privacy for autonomous software.</Text>
         <Facts
           items={[
-            { term: "Permission", description: "What may an agent do alone, and who can revoke it?" },
-            { term: "Privacy", description: "What may it know, and where does that go?" },
-            { term: "Trust", description: "How much has it earned, and with what evidence?" },
-            { term: "Oversight", description: "Would the person in the loop still notice?" },
+            { term: "Permission", description: "What an agent may do alone, and who can revoke it" },
+            { term: "Privacy", description: "What it can access, and where that data goes" },
+            { term: "Trust", description: "The evidence required for more autonomy" },
+            { term: "Oversight", description: "Whether human review remains effective" },
           ]}
         />
       </Part>
-      <Part name="Where it stands">
-        <Text>
-          It’s new, open source, and runs on macOS and Linux. The gate in this valley is a small version of it.
-        </Text>
+      <Part name="Status">
+        <Text>Open source, for macOS and Linux. The gate in the valley is a simplified demo.</Text>
         <Ask onVisit={onVisit} />
       </Part>
     </>
@@ -119,24 +117,21 @@ export function Misbelief({ onVisit }: FlagshipProps) {
     <>
       <Text>
         Misbelief is an interactive platform for learning cybersecurity.{" "}
-        <Strong>You attack a small, real system, look inside to see why it worked, and repair the code</Strong> until
-        the same attack fails.
+        <Strong>Each lab is a small, working system to exploit, analyse and fix</Strong> until the same attack fails.
       </Text>
       <Part name="Inside the platform">
         <Facts
           items={[
-            { term: "18 labs", description: "Break it, repair it, and keep it repaired while new attacks arrive" },
+            { term: "18 labs", description: "Exploit a vulnerability, fix it, and defend it against new attacks" },
             { term: "10 breaches", description: "Real incidents, from Equifax to 1Password, replayed step by step" },
-            { term: "34 reviews", description: "Pull requests to approve or to reject" },
-            { term: "Incidents", description: "Respond while the clock is running" },
-            { term: "A company", description: "Defend it for five years, on a limited budget" },
+            { term: "34 reviews", description: "Security-focused pull request reviews" },
+            { term: "Incidents", description: "Timed incident response" },
+            { term: "Simulation", description: "Five years of defending a company on a limited budget" },
           ]}
         />
       </Part>
-      <Part name="Nine wrong assumptions">
-        <Text>
-          Attacks change every year. What makes them possible hardly does, so every lesson leads back to one of these.
-        </Text>
+      <Part name="Nine common assumptions">
+        <Text>Most vulnerabilities trace back to a wrong assumption. Every lesson maps to one of these nine.</Text>
         <ol className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {beliefs.map((belief) => (
             <li key={belief} className="type-body border-separator border-b py-2 font-medium">
@@ -147,15 +142,13 @@ export function Misbelief({ onVisit }: FlagshipProps) {
       </Part>
       <Part name="How it works">
         <Text>
-          The labs run a real SQL parser and a real HTML parser in the browser, so an attack works because the code is
-          wrong and not because a script says so. Everything an attacker wrote is marked in red wherever it travels. An
-          AI mentor explains, and tests decide whether a repair is right. There is no account and no tracking.
+          The labs run real SQL and HTML parsers in the browser, so exploits succeed because the code is vulnerable, not
+          because they’re scripted. Attacker-controlled input is highlighted wherever it travels. An AI mentor explains
+          each step, and tests verify the fix. No account and no tracking.
         </Text>
       </Part>
-      <Part name="Where it stands">
-        <Text>
-          The platform works from start to finish, and I’m still developing it. The desk here is one lab of it.
-        </Text>
+      <Part name="Status">
+        <Text>Functional end to end, and in active development. The desk in the valley is one of its labs.</Text>
         <Ask onVisit={onVisit} />
       </Part>
     </>
@@ -166,37 +159,36 @@ export function Vulnt() {
   return (
     <>
       <Text>
-        Most accounts have repositories that nobody has opened for months. Vulnt checks{" "}
-        <Strong>all of them with one command</Strong>, and then answers what most scanners leave to you: which fix can
-        be merged now.
+        Vulnt scans <Strong>every repository in an account with one command</Strong>, then tests the open dependency
+        updates to determine which fixes can be merged now.
       </Text>
       <Row>
         <Repository name="vulnt" />
       </Row>
-      <Part name="Try the dashboard">
-        <Text>The fourteen repositories are made up. The dashboard works as the real one does.</Text>
+      <Part name="Dashboard">
+        <Text>Fourteen sample repositories, with the same behaviour as the real dashboard.</Text>
         <Dashboard />
       </Part>
-      <Part name="What it looks for">
+      <Part name="Coverage">
         <Facts
           items={[
-            { term: "Leaked keys", description: "In the whole history, and not only in the current files" },
-            { term: "Vulnerabilities", description: "The ones that attackers already use come first" },
-            { term: "Risky code", description: "Patterns that are known to go wrong" },
-            { term: "Workflows", description: "Automation that a stranger could trigger" },
+            { term: "Leaked keys", description: "Across the full Git history, not only current files" },
+            { term: "Vulnerabilities", description: "Prioritised by known exploitation" },
+            { term: "Risky code", description: "Static analysis for known insecure patterns" },
+            { term: "Workflows", description: "CI workflows that outsiders could trigger" },
           ]}
         />
       </Part>
-      <Part name="Which fix is ready">
+      <Part name="Fix triage">
         <Text>
-          It takes every update that Renovate or Dependabot has opened, merges it in a copy on your computer, and scans
-          the result. Then it says ready, blocked or waiting.
+          For each open Renovate or Dependabot update, Vulnt merges it in a local copy, scans the result, and marks it
+          as ready, blocked or waiting.
         </Text>
       </Part>
-      <Part name="It reports what it couldn’t check">
+      <Part name="Incomplete scans">
         <Text>
-          A repository that couldn’t be checked is never shown as safe, and a repository can’t hide its own problems
-          with a setting. Your code stays on your computer.
+          A repository that couldn’t be scanned is never reported as safe, and repository settings can’t suppress
+          findings. Code stays on your computer.
         </Text>
       </Part>
     </>
@@ -207,17 +199,16 @@ export function Zooid() {
   return (
     <>
       <Text>
-        zooid is a creature that is grown from its own GitHub community. <Strong>Star it, and you become a cell</Strong>{" "}
-        with a fixed place in its body. Remove the star, and that light goes out. Fork it, and it has a child in another
-        colour.
+        zooid is a generative creature built from its GitHub community. <Strong>Each star adds a cell</Strong> at a
+        fixed position, removing a star removes the cell, and each fork creates a child in another colour.
       </Text>
       <Row>
         <ButtonLink href="https://enqop.github.io/zooid/">
-          Meet it <ArrowUpRight />
+          Open zooid <ArrowUpRight />
         </ButtonLink>
         <Repository name="zooid" />
       </Row>
-      <Part name="It grows up">
+      <Part name="Growth stages">
         <Facts
           items={[
             { term: "Newborn", description: "A bell, six gills, ten arms and a heart" },
@@ -228,14 +219,13 @@ export function Zooid() {
           ]}
         />
         <Text className="type-small">
-          It is still young. In this valley it’s shown as it would look with thousands of people.
+          The live version is at an early stage. The one in the valley shows it with thousands of contributors.
         </Text>
       </Part>
-      <Part name="One body, two places">
+      <Part name="Rendering">
         <Text>
-          A README can’t run scripts, so the same curves draw both the 3D page and a precomputed animation that swims
-          inside the README. It needs no server and has no dependencies. The creature over this lake uses those curves
-          as well.
+          GitHub READMEs can’t run scripts, so the same curves drive both the 3D page and a precomputed animation in the
+          README. There is no server and there are no dependencies. The valley uses the same curves.
         </Text>
       </Part>
     </>

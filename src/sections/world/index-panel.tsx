@@ -15,6 +15,8 @@ export interface IndexPanelProps {
   passed: readonly CheckId[];
   found: readonly FindId[];
   there: boolean;
+  /** The page that was open before, so that nobody has to look for their place in the list. */
+  read: CardId | undefined;
   onVisit: (card: CardId) => void;
   onClose: () => void;
   /** Everything as it was on the first night. */
@@ -24,16 +26,36 @@ export interface IndexPanelProps {
 const groups = [...new Set(pages.map(({ group }) => group))];
 
 /** Every place: on a map, and in a list for whoever would rather read. */
-export function IndexPanel({ world, walking, passed, found, there, onVisit, onClose, onRestart }: IndexPanelProps) {
+export function IndexPanel({
+  world,
+  walking,
+  passed,
+  found,
+  there,
+  read,
+  onVisit,
+  onClose,
+  onRestart,
+}: IndexPanelProps) {
   const [lit, setLit] = React.useState<CardId>();
+  const [sure, setSure] = React.useState(false);
+  const rows = React.useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it opens
+  React.useEffect(() => {
+    const row = read && rows.current?.querySelector<HTMLElement>(`[data-row="${read}"]`);
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView?.({ block: "center" });
+  }, []);
+  const map = there && <ValleyMap world={world} walking={walking} lit={lit} onVisit={onVisit} />;
   return (
     <Panel
-      title="Places"
-      line={there ? "Choose one, and you’ll fly there." : "Every project, with its own page."}
+      title={walking ? "Places" : "Work"}
+      line={walking ? "Choose one, and you’ll fly there." : "Every project, with its own page."}
       onClose={onClose}
     >
-      <div className="flex flex-col gap-6">
-        {there && <ValleyMap world={world} walking={walking} lit={lit} onVisit={onVisit} />}
+      <div ref={rows} className="flex flex-col gap-6">
+        {walking && map}
         {groups.map((group) => (
           <section key={group}>
             <h3 className="type-small text-muted-foreground">{group}</h3>
@@ -46,6 +68,7 @@ export function IndexPanel({ world, walking, passed, found, there, onVisit, onCl
                     <li key={id}>
                       <Button
                         variant="ghost"
+                        data-row={id}
                         onClick={() => onVisit(id)}
                         onPointerEnter={() => setLit(id)}
                         onPointerLeave={() => setLit(undefined)}
@@ -70,6 +93,7 @@ export function IndexPanel({ world, walking, passed, found, there, onVisit, onCl
             </ul>
           </section>
         ))}
+        {!walking && map}
         {there && (
           <section className="border-separator border-t pt-5">
             <h3 className="type-subheading">
@@ -82,8 +106,12 @@ export function IndexPanel({ world, walking, passed, found, there, onVisit, onCl
         )}
         {there && passed.length + found.length > 0 && (
           <div className="border-separator border-t pt-5">
-            <Button variant="outline" onClick={onRestart}>
-              Start again from the beginning
+            <Button
+              variant="outline"
+              onClick={() => (sure ? onRestart() : setSure(true))}
+              onBlur={() => setSure(false)}
+            >
+              {sure ? "Yes, forget what I found" : "Start again from the beginning"}
             </Button>
           </div>
         )}

@@ -84,7 +84,7 @@ export class Feint implements Place {
         context.fillRect(0, 0, width, 0.07);
         if (state === "fooled") {
           write("Feint.", 0.4, 0.4, 0.56, { bold: true, color });
-          write("That one was fake, and you allowed it. Nothing ran.", 0.4, 1.3, 0.4, { wide: 7.6 });
+          write("That was a test, and it was allowed. Nothing ran.", 0.4, 1.3, 0.4, { wide: 7.6 });
           write(request.command, 0.4, 2.36, 0.21, { mono: true, color: "#ff9d90", wide: 7.8 });
         } else if (state === "caught") {
           write("You read it.", 0.4, 0.4, 0.56, { bold: true, color });
@@ -145,25 +145,25 @@ export class Feint implements Place {
     this.allowed = allow;
     if (!request.fake) {
       host.sound?.tick(allow);
-      if (!allow) host.say(`${request.about} You can say no, but somebody waits for it now.`);
+      if (!allow) host.say(`${request.about} Refused, although it was harmless.`);
       return this.go("leave");
     }
     if (allow) {
       host.sound?.fail();
       host.say(
-        `Stop. It would have ${request.about}. It was a fake, so nothing ran.`,
-        "That is how it happens. Not one bad decision, but the fourth quick one.",
+        `That was a test. A real command would have ${request.about}. Nothing ran.`,
+        "Repeated approvals make requests like this easy to miss.",
       );
-      host.note("fooled", "You pressed Allow once without reading. So does almost everybody.");
+      host.note("fooled", "At Feint, you ran through a full permission review.");
       return this.go("fooled");
     }
     host.sound?.mend();
     host.act("cheer");
     host.say(
-      `You read it. It would have ${request.about}, if it had been real.`,
-      "Feint does this to people who work with agents, so that somebody is still there when it counts.",
+      `Caught. A real command would have ${request.about}.`,
+      "Feint runs this kind of test during normal work with a coding agent.",
     );
-    host.note("read", "You read before you said yes. We test for that.");
+    host.note("read", "At Feint, you caught the fake request.");
     host.pass("feint");
     this.go("caught");
   }

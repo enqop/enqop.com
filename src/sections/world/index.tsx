@@ -11,6 +11,7 @@ import { Page } from "./page";
 import { Start } from "./start";
 import { useWorld } from "./use-world";
 
+const NAME = "Enrique Jose Ortega";
 const nothing = () => {};
 
 /** All pages as plain HTML, for whoever comes without a script. The browser throws them away once there is one. */
@@ -64,10 +65,27 @@ export function Valley() {
   const there = presence === "here";
   const walking = there && view?.walking === true;
   const open = card !== undefined || index;
+  /** Whatever was pressed to open the drawer gets the focus back, and the list remembers which page was read last. */
+  const opener = React.useRef<Element>(null);
+  const [read, setRead] = React.useState<CardId>();
+  if (card && card !== read) setRead(card);
+  const was = React.useRef(open);
+  if (open && !was.current && typeof document !== "undefined") opener.current = document.activeElement;
+
+  React.useEffect(() => {
+    document.title = card ? `${cards[card].title} · ${NAME}` : `${NAME} · Senior software engineer`;
+  }, [card]);
 
   // Once there is nothing to read any more, the keys belong to the valley again.
   React.useEffect(() => {
-    if (walking && !open) frame.current?.focus({ preventScroll: true });
+    const closed = was.current && !open;
+    was.current = open;
+    if (open) return;
+    if (walking) return frame.current?.focus({ preventScroll: true });
+    if (!closed) return;
+    const { current } = opener;
+    const button = current?.isConnected && current !== document.body ? current : frame.current?.querySelector("button");
+    if (button instanceof HTMLElement) button.focus({ preventScroll: true });
   }, [walking, open]);
 
   return (
@@ -75,6 +93,7 @@ export function Valley() {
       <main
         ref={frame}
         tabIndex={-1}
+        aria-label="The valley"
         className="valley"
         data-presence={presence}
         data-walking={walking || undefined}
@@ -120,6 +139,7 @@ export function Valley() {
             passed={view?.passed ?? []}
             found={view?.found ?? []}
             there={presence !== "missing"}
+            read={read}
             onVisit={visit}
             onClose={close}
             onRestart={() => world.current?.restart()}

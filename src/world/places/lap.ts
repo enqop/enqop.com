@@ -101,7 +101,7 @@ export class Lap implements Place {
       host.sound?.ask();
       if (!this.told)
         host.say(
-          `The clock is running. It’s ${Math.round(LAP)} meters around the lake. Hold Shift, and stay on the road.`,
+          `The timer is running. It’s ${Math.round(LAP)} meters around the lake. Hold Shift, and stay on the road.`,
         );
       this.told = true;
     } else {
@@ -124,10 +124,8 @@ export class Lap implements Place {
     this.best = Math.min(this.best ?? Number.POSITIVE_INFINITY, seconds);
     host.sound?.pass();
     host.act("cheer");
-    host.say(
-      `${clock(seconds)}. A marathon is that ${LAPS} times. Enrique runs them, on real ground, and without a coat that flies.`,
-    );
-    host.note("lap", "You ran all the way around the lake, and nobody had asked you to.");
+    host.say(`${clock(seconds)}. Enrique runs marathons, which is this distance ${LAPS} times.`);
+    host.note("lap", "You ran a full lap of the lake.");
     host.find("lap");
     this.sign.write();
   }

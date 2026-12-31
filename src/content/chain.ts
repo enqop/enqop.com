@@ -19,49 +19,49 @@ export const areas = [
   {
     id: "frontend",
     name: "Frontend",
-    text: "Interfaces in React, Vue and Angular, and a design system to build them with.",
+    text: "Interfaces in React, Vue and Angular, and a design system.",
     proof: { card: "livery", name: "Livery" },
   },
   {
     id: "backend",
     name: "Backend and cloud",
-    text: "APIs, databases, deployments and the infrastructure underneath them.",
+    text: "APIs, databases, infrastructure and deployments.",
     proof: { card: "wakeful", name: "Wakeful" },
   },
   {
     id: "blockchain",
     name: "Blockchain",
-    text: "Smart contracts in Solidity, NFTs, blockchain games and a Solana faucet.",
+    text: "Smart contracts in Solidity, web3 apps, wallets, NFTs and a faucet.",
     proof: { card: "chain", name: "these nine blocks" },
   },
   {
     id: "search",
     name: "Commerce and search",
-    text: "Shopify storefronts, technical SEO, analytics and digital optimisation.",
+    text: "Shopify storefronts, technical SEO, analytics and optimisation.",
     proof: { card: "cabin", name: "About Enrique" },
   },
   {
     id: "learning",
     name: "Learning platforms",
-    text: "Teacher booking, calendars and scheduling, and simulators that teach engineers.",
+    text: "Teacher booking, scheduling, and simulators for engineers.",
     proof: { card: "antipode", name: "Antipode" },
   },
   {
     id: "mobile",
     name: "Mobile",
-    text: "Apps for Android and iOS, both native and cross-platform.",
+    text: "Android and iOS apps, native and cross-platform.",
     proof: { card: "geoscan", name: "GeoScan" },
   },
   {
     id: "talks",
     name: "Talks and training",
-    text: "A talk on software engineering best practices, and training for the people who use the product.",
+    text: "A talk on software engineering best practices, and end-user training.",
     proof: { card: "cabin", name: "About Enrique" },
   },
   {
     id: "agents",
     name: "Autonomous engineering",
-    text: "AI agents, their orchestration, and the evidence that their work can be released.",
+    text: "AI agents, orchestration, verification and release controls.",
     proof: { card: "factory", name: "Software Factory" },
   },
 ] as const satisfies readonly Area[];
@@ -70,8 +70,8 @@ export type AreaId = (typeof areas)[number]["id"];
 /** What the blocks say. Each of them also holds the hash of the one before it. */
 export const record: readonly string[] = areas.map(({ text }) => text);
 
-/** Somebody changed one word in this block, and hoped that nobody would check the hash. Only the faucet is wrong in it. */
+/** This block with one word changed. Only the language is wrong in it. */
 export const forged = {
   index: 3,
-  text: "Smart contracts in Solidity, NFTs, blockchain games and a Bitcoin faucet.",
+  text: "Smart contracts in Python, web3 apps, wallets, NFTs and a faucet.",
 } as const;

@@ -188,7 +188,7 @@ export class Chess {
         host.sound?.pass();
         host.act("cheer");
         host.say(move.said);
-        host.note("chess", "You gave a queen away, because you had seen one move further.");
+        host.note("chess", "In the yard, you solved the mate in two.");
         host.find("chess");
       });
       this.later(24, () => this.reset());

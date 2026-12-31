@@ -190,7 +190,7 @@ export class Vulnt implements Place {
         const scanned = this.houses.filter(({ now }) => now !== "dark").length;
         if (state === "idle") {
           write("Every repository you own", 0.3, 0.3, 0.32, { bold: true });
-          write("One command looks at all of them. Nothing leaves your computer.", 0.3, 0.95, 0.24, {
+          write("One command, all repositories, scanned locally.", 0.3, 0.95, 0.24, {
             color: "#c3ccda",
             wide: 4.7,
           });
@@ -247,7 +247,7 @@ export class Vulnt implements Place {
       this.state = "scan";
       this.left = Math.PI * 2 + 0.2;
       host.sound?.sweep();
-      host.say("There it goes. Every repository gets the light once, also the ones you don’t think about any more.");
+      host.say("Scanning every repository, including inactive ones.");
     } else {
       this.state = "merge";
       this.pause = 0;
@@ -282,8 +282,8 @@ export class Vulnt implements Place {
     this.board.write();
     host.sound?.ask();
     host.say(
-      `${repos.length - count("fine")} of them are not fine. One is far behind the street: you forgot that you ever made it.`,
-      `${count("ready")} have a fix that was merged in a copy, and tested. Those can go.`,
+      `${repos.length - count("fine")} of ${repos.length} repositories need attention.`,
+      `${count("ready")} have a tested fix that can be merged now.`,
     );
   }
 
@@ -302,8 +302,8 @@ export class Vulnt implements Place {
     this.board.write();
     host.sound?.mend();
     host.act("cheer");
-    host.note("scan", "You looked at what was already broken, before you looked at anything new.");
-    host.say("Done. One is still blocked, and one key needs a person. It doesn’t pretend that it could do those.");
+    host.note("scan", "At Vulnt, you scanned fourteen repositories and merged the fixes.");
+    host.say("Merged. One update is still blocked, and one leaked key has to be revoked manually.");
     host.pass("vulnt");
   }
 

@@ -21,7 +21,8 @@ export class Titles {
   private day = false;
 
   constructor(places: Readonly<Record<string, Vector3>>) {
-    this.titles = questions.map(({ id, name }) => {
+    this.titles = questions.map(({ id }) => {
+      const page = pages.find((page) => page.id === id);
       const canvas = document.createElement("canvas");
       [canvas.width, canvas.height] = [WIDE, TALL];
       const texture = new CanvasTexture(canvas);
@@ -35,8 +36,8 @@ export class Titles {
         context.shadowBlur = 16;
         const family = '"Mona Sans Variable", system-ui, sans-serif';
         for (const [text, size, weight, y, color] of [
-          [pages.find((page) => page.id === id)?.name ?? "", 84, 640, 92, day ? "#10151d" : "#f2f4f8"],
-          [name, 45, 460, 164, day ? "#2b3442" : "#c9d2df"],
+          [page?.name ?? "", 84, 640, 92, day ? "#10151d" : "#f2f4f8"],
+          [page?.about ?? "", 45, 460, 164, day ? "#2b3442" : "#c9d2df"],
         ] as const) {
           context.font = `${weight} ${size}px ${family}`;
           context.fillStyle = color;

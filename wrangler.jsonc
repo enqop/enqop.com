@@ -3,6 +3,6 @@
   "name": "enqop-com",
   "compatibility_date": "2026-12-30",
   // The page is static, so there is no server code: only the files of the build.
-  "assets": { "directory": "./dist" },
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
   "routes": [{ "pattern": "enqop.com", "custom_domain": true }]
 }

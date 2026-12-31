@@ -44,7 +44,7 @@ export function Hud({ view, world, busy, muted, onMuted, mode, onMode, open, onI
             {!morning && (
               <span
                 role="img"
-                aria-label={`${passed.length} of ${questions.length} questions are answered`}
+                aria-label={`${passed.length} of ${questions.length} demos are completed`}
                 className="flex gap-1"
               >
                 {questions.map(({ id }) => (
@@ -96,6 +96,11 @@ export function Hud({ view, world, busy, muted, onMuted, mode, onMode, open, onI
       <div className={cn("valley-bottom", busy && "valley-bottom-busy")}>
         <p aria-live="polite" className="valley-caption type-lead">
           {line}
+        </p>
+        {/* What can be done here is said as well, because it appears without anybody asking. */}
+        <p role="status" className="sr-only">
+          {!busy && prompt && [prompt.detail, prompt.label, prompt.other].filter(Boolean).join(". ")}
+          {!busy && !prompt && change && `${change.what} ${change.state}`}
         </p>
         {prompt && !busy && (
           <div className="flex max-w-full flex-col items-center gap-3">
@@ -196,7 +201,11 @@ function Thumbs({ world }: Pick<HudProps, "world">) {
       current.style.translate = `${thumb.x}px ${thumb.y}px`;
       (current.firstElementChild as HTMLElement).style.translate = `${x * far}px ${y * far}px`;
     });
-    return () => valley?.onThumb(undefined);
+    return () => {
+      valley?.onThumb(undefined);
+      // A page can open under a thumb that never comes up again.
+      if (valley?.controls) valley.controls.pressed.jump = false;
+    };
   }, [world]);
   const jump = (down: boolean) => () => {
     if (world.current) world.current.controls.pressed.jump = down;

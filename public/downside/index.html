@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Downside</title>
+  <meta name="description" content="Tic-tac-toe where you choose which side is down. Drop a mark from any side and everything falls that way.">
+  <meta name="theme-color" content="#ff7d26">
+  <meta property="og:title" content="Downside">
+  <meta property="og:description" content="Tic-tac-toe where you choose which side is down.">
+  <meta property="og:url" content="https://enqop.com/downside/">
+  <meta property="og:image" content="https://enqop.com/downside/cover.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <script type="module" crossorigin src="./assets/index-BDjB1nBD.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DvI78tOm.css">
+</head>
+<body data-screen="play">
+  <canvas id="board" tabindex="0" role="application" aria-label="Board. Arrow keys walk around the edge, Enter drops."></canvas>
+
+  <header>
+    <h1>Downside</h1>
+    <nav>
+      <button id="how" type="button">Rules</button>
+      <button id="sound" type="button" aria-pressed="true">Sound on</button>
+    </nav>
+  </header>
+
+  <section id="say">
+    <p id="where"></p>
+    <h2 id="title" aria-live="polite"></h2>
+    <p id="sub"></p>
+    <div id="actions"></div>
+  </section>
+
+  <aside id="seal" hidden>
+    <div class="card" id="card">
+      <div class="face back"><span id="cardback">Its guess at<br>your move</span></div>
+      <div class="face front"><svg id="cardmap" viewBox="-14 -14 128 128" aria-hidden="true"></svg></div>
+    </div>
+    <p id="cardsay"></p>
+  </aside>
+
+  <section id="after" hidden>
+    <label for="scrub" id="chartlabel">Your chances, move by move</label>
+    <div id="chart"><svg id="bars" preserveAspectRatio="none" aria-hidden="true"></svg><input id="scrub" type="range" min="0" step="1"></div>
+    <p id="turning"></p>
+  </section>
+
+  <footer id="foes" aria-label="Choose a game"></footer>
+
+  <dialog id="rules">
+    <h2>How to play</h2>
+    <ol>
+      <li>Drop your mark in from any side. Every mark on the board falls that way too.</li>
+      <li>Four in a row wins: across, down or diagonal. If one drop lines up both players, whoever dropped it wins.</li>
+      <li>You can’t tip the board straight back. The bar shows the side that’s closed.</li>
+    </ol>
+    <p>Press and hold to see where everything lands. Slide back to the middle to change your mind. On a keyboard, arrows walk around the edge and Enter drops.</p>
+    <p>I built <a href="./2019/template/index.html">the first version</a> in 2019: marks that fall, four in a row, and a minimax with a bug in it. That AI is still here. It’s your first opponent.</p>
+    <form method="dialog"><button>Play</button></form>
+  </dialog>
+</body>
+</html>

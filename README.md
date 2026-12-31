@@ -1,6 +1,6 @@
 # enqop.com
 
-The portfolio of Enrique Jose Ortega, senior software engineer. It is a valley to walk around in, made with React,
+The portfolio of Enrique Jose Ortega, senior software engineer. An interactive 3D site built with React,
 Three.js and [Livery](https://github.com/enqop/livery).
 
 ```sh
@@ -11,26 +11,27 @@ bun run test     # Vitest
 bun run build    # types, then the finished site in dist/
 ```
 
-AI agents built the valley overnight, and they want to release it. Whoever visits decides about that as Enrique. It stays
-05:59 until five questions have an answer, and each question is a project:
+## What’s in it
 
-| Question                                     | Project          | In the valley                                              |
-| -------------------------------------------- | ---------------- | ---------------------------------------------------------- |
-| Will anybody care?                           | zooid            | Take its arm, and it carries you over everything           |
-| What do we believe that isn’t true?          | Misbelief        | Attack a small system, find the mistake, and repair it     |
-| Does anybody still read before they say yes? | Feint            | Allow or refuse what agents ask for. One request is a fake |
-| What is already broken?                      | Vulnt            | Scan a street of repositories from a lighthouse            |
-| What may go live without me?                 | Software Factory | Order something, watch it being built, and take the lift   |
+Each project has a place in the valley with a small working demo, and a page with the details. Five flagship projects also
+form a short progression: four demos unlock the final release approval in the Software Factory.
 
-Around them are Livery, whose themes change the season of the whole valley, GeoScan with a made-up city, a page that Dot
-makes while you watch, a record of nine areas of work on a real hash chain, and the games: a playable Free Kick Overload
-and 1 New Follower, dominoes, and a bear that always lies. A yard has chess, basketball, Taekwondo and contest problems.
-Twelve things are hidden, and the index only gives hints.
+| Project          | Demo                                                           |
+| ---------------- | -------------------------------------------------------------- |
+| zooid            | A flight over the valley                                       |
+| Misbelief        | Exploit an access control flaw, find it in the code, fix it    |
+| Feint            | Review agents’ permission requests. One of them is a test      |
+| Vulnt            | Scan a street of repositories and merge the fixes              |
+| Software Factory | Follow an order from specification to release, then approve it |
 
-The light mode of the page is midday in the valley, and the dark mode is night.
+The other places cover Livery, GeoScan, Dot, Wakeful, Antipode, rundiff, Downside, smaller games, open-source tools, and
+nine areas of experience on a SHA-256 hash chain. Twelve hidden items are listed as hints in the index.
 
-Nobody has to walk. "Show me the work" lists every place, flies there and opens its page beside it. Each page has an
-address, such as `#wakeful` or `#factory`.
+[Downside](https://github.com/enqop/downside) is also served from this site, at https://enqop.com/downside/. Its build is
+in `public/downside`. To update it, build that repository and replace the folder with its `dist`.
+
+"Show me the work" lists every page without walking. Each one can be linked in the valley (`/#wakeful`), and also exists as
+a static document (`/work/wakeful`).
 
 ## Moving around
 
@@ -48,30 +49,28 @@ address, such as `#wakeful` or `#factory`.
 
 ## How it is made
 
-- **Nothing is modelled.** Ground, trees, people, cloth and weather are worked out in the browser. The only picture in the valley is a photo.
-- **A theme is a season.** `seasons.ts` turns each Livery theme into leaves, a sky, lamps, weather and music, and `outfits.ts` into clothes.
-- **The music is composed while you walk.** `music.ts` picks the harmony of the season, and `sound.ts` plays it with short recordings of real instruments.
-- **Moving comes first.** `walker.ts` does 120 steps a second whatever the screen does. It forgives a jump that comes a little early or late, slides on steep ground, swims, and glides while the jump is held.
-- **What is drawn and what is walked on are the same numbers.** `land.ts` makes one grid of heights, and both the shader and the feet read it.
-- **The places work.** zooid is drawn with the curves of its own repository. The shop queues requests as Wakeful does, the planet works out each wait from the distance as Antipode does, and the stones at the lake do real SHA-256.
-- **Whoever walks there feels alive.** `figure.ts` works out every pose from the speed, the ground and the wind. The coat hangs on a string of points, and the monitor and its antennas are on springs.
-- **Somebody lives there.** Three agents build a bench from a spec, and another one refuses parts that don't fit. A crew repairs lamps, and somebody else reviews each repair. Kick a lamp and watch. They follow a program in the browser. No AI model runs in the valley, and the page says so.
-- **The agents tell the truth.** What they say about the valley is true of the code that draws it, and what they say about the visit was noted while it happened. It is stored in the visitor's browser and goes nowhere.
-- **It gives up detail before it gets slow.** `lens.ts` measures the frames, and draws less grass and a simpler picture on a computer that needs it.
-- **It can be read without 3D, and without a script.** The same pages are in the HTML of the build. Without WebGL they open over a picture of the valley.
-- **Less motion, if that is what somebody asked their system for.** Then nobody flies, and nothing flickers.
-- **What isn't finished says so.** Software Factory and Misbelief have no public repository. Their pages keep the aim apart from what exists, and say what in the valley is a simulation.
-- **The measurements have a source.** `src/content/measured.ts` names the document that each of them was copied from.
-- **Addresses are relative**, so `dist/` works on any host and in any folder.
+- **Procedural.** Terrain, trees, characters, cloth and weather are generated in the browser, without model files.
+- **Themes.** `seasons.ts` maps each Livery theme to foliage, sky, lamps, weather and music, and `outfits.ts` to clothing. Light mode is midday, and dark mode is night.
+- **Movement.** `walker.ts` runs at a fixed 120 Hz, independent of the frame rate, with input buffering, slopes, swimming and gliding.
+- **One height field.** `land.ts` creates the grid that both the shader and the physics read.
+- **Animation.** `figure.ts` calculates poses from speed, terrain and wind. The coat and antennas are simulated.
+- **Audio.** `music.ts` selects harmonies, and `sound.ts` plays them with sampled instruments.
+- **Real logic in the demos.** zooid uses the curves from its repository, the shop simulates a queue as Wakeful does, Antipode calculates latency from distance, and the chain computes SHA-256.
+- **Scripted agents.** No AI model runs on the page. Progress is stored in the visitor’s browser.
+- **Adaptive quality.** `lens.ts` measures frame time, and lowers the resolution, grass and shadows when needed.
+- **Fallbacks.** Every page works without WebGL and without JavaScript. Reduced motion is respected.
+- **Project status.** Software Factory and Misbelief have no public repository, and their pages separate what exists from what is planned.
+- **Sources.** `src/content/measured.ts` names the document behind each measurement.
+- **Relative addresses.** `dist/` works on any host and in any folder, apart from the canonical links and the sitemap.
 
 |                                             |                                                                              |
 | ------------------------------------------- | ---------------------------------------------------------------------------- |
 | `src/world/`                                | The valley. `world.ts` puts it together, and `places/` has one file for each |
 | `src/scene/`                                | The models of Wakeful, Antipode and zooid, and how they look                 |
-| `src/cards/`                                | The page of each place                                                       |
-| `src/content/`                              | Every sentence that is said, where to stand, links and numbers               |
+| `src/cards/`                                | The page of each project                                                     |
+| `src/content/`                              | Text, viewpoints, links and data                                             |
 | `src/sections/world/`                       | What lies over the valley: the start, the words, the index and the pages     |
-| `src/prerender.tsx`, `scripts/prerender.ts` | Write the HTML into the build                                                |
+| `src/prerender.tsx`, `scripts/prerender.ts` | Write the HTML, the project documents and the sitemap into the build         |
 | `src/components/`, `scripts/livery/`        | Livery, copied in with shadcn. Change it there, not here                     |
 
 ## Sounds

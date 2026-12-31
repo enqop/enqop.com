@@ -1,10 +1,10 @@
 /** The five floors of the tower, from the bottom to the top. Each step of an order happens on one of them. */
 export const floors = [
-  { id: "spec", name: "Spec", task: "Write down what done means" },
-  { id: "plan", name: "Plan", task: "Split it, and find what depends on what" },
-  { id: "build", name: "Build", task: "Many small changes, side by side" },
-  { id: "verify", name: "Verify", task: "Somebody else tries to break it" },
-  { id: "release", name: "Release", task: "Go live slowly, and watch" },
+  { id: "spec", name: "Spec", task: "Define acceptance criteria" },
+  { id: "plan", name: "Plan", task: "Break down tasks and dependencies" },
+  { id: "build", name: "Build", task: "Implement small changes in parallel" },
+  { id: "verify", name: "Verify", task: "Test independently of the authors" },
+  { id: "release", name: "Release", task: "Roll out gradually, with monitoring" },
 ] as const;
 export type Floor = (typeof floors)[number]["id"];
 
@@ -90,15 +90,15 @@ export const orders: readonly Order[] = [
         log: ["release It can be stopped and taken down", "release Low risk, and proven. No approval needed."],
       },
     ],
-    live: ["The wheel is live. The first version failed its load test, and nobody had to tell them."],
+    live: ["The wheel is live. The first version failed its load test, and was corrected before release."],
   },
   {
     id: "lanterns",
     name: "A hundred lanterns",
-    ask: "Put a hundred lanterns over the lake. Nobody should notice if one of them fails.",
+    ask: "Put a hundred lanterns over the lake. One failure must not be noticeable.",
     done: ["100 lanterns", "At most 1% go dark", "Can be called back in a minute"],
     steps: [
-      { floor: "spec", lasts: 4, act: "wait", log: ["spec “Nobody should notice” means under 1%", "spec 3 criteria"] },
+      { floor: "spec", lasts: 4, act: "wait", log: ["spec “Not noticeable” means under 1%", "spec 3 criteria"] },
       {
         floor: "plan",
         lasts: 4,
@@ -106,7 +106,7 @@ export const orders: readonly Order[] = [
         log: ["plan One lantern first, then 3, then all", "plan A failure stops the rollout by itself"],
       },
       { floor: "build", lasts: 5, act: "wait", log: ["build-1 Lantern", "build-2 Rollback", "build-3 Monitoring"] },
-      { floor: "verify", lasts: 3, act: "wait", log: ["verify Tests pass. That proves little about real wind."] },
+      { floor: "verify", lasts: 3, act: "wait", log: ["verify Tests pass. Real wind is not covered."] },
       { floor: "release", lasts: 5, act: "one", log: ["release 1% live", "release Watching: steady for 5 seconds"] },
       {
         floor: "release",
@@ -128,7 +128,7 @@ export const orders: readonly Order[] = [
         log: ["release 3% steady", "release 25%, 50%, 100%", "release 0 dark"],
       },
     ],
-    live: ["All of them are up. The rollout stopped at three, while the problem was still small."],
+    live: ["All 100 are live. A fault at 3% paused the rollout until it was fixed."],
   },
   {
     id: "aurora",
@@ -140,7 +140,7 @@ export const orders: readonly Order[] = [
         floor: "spec",
         lasts: 4,
         act: "wait",
-        log: ["spec Everybody will see it at the same moment", "spec Nobody can unsee it. Marked as irreversible."],
+        log: ["spec Visible to everyone at once", "spec Marked as irreversible"],
       },
       { floor: "plan", lasts: 4, act: "wait", log: ["plan Prepare everything, change nothing"] },
       { floor: "build", lasts: 6, act: "wait", log: ["build-1 Curtains", "build-2 Colour", "build-3 Movement"] },
@@ -148,7 +148,7 @@ export const orders: readonly Order[] = [
         floor: "verify",
         lasts: 5,
         act: "preview",
-        log: ["verify Previewed over the tower", "verify All tests pass. That isn’t the question."],
+        log: ["verify Previewed over the tower", "verify All tests pass. Approval still required."],
       },
       {
         floor: "release",
@@ -158,11 +158,11 @@ export const orders: readonly Order[] = [
       },
       { floor: "release", lasts: 5, act: "release", log: ["release Approved by a person", "release Live"] },
     ],
-    live: ["You approved it, so it’s live. What can’t be undone always waits for a person."],
+    live: ["Live, with your approval. Irreversible changes always require one."],
   },
 ];
 
 export const factoryWords = {
-  first: "Give them an order. They write the spec, build it, break it, repair it and release it. You only watch.",
-  declined: "Fine. It stays in the drawer, and nothing has changed. That is what the gate is for.",
+  first: "Choose an order. The agents specify, plan, build, verify and release it.",
+  declined: "Declined. Nothing was released.",
 } as const;

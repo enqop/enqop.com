@@ -33,6 +33,7 @@ import { Arcade } from "./places/arcade";
 import { BENCH, Bench } from "./places/bench";
 import { Cabin, type Coat } from "./places/cabin";
 import { Dot } from "./places/dot";
+import { Downside } from "./places/downside";
 import { Factory, type Stage } from "./places/factory";
 import { Feint } from "./places/feint";
 import { GeoScan } from "./places/geoscan";
@@ -97,6 +98,8 @@ export interface WorldSetup {
   theme?: string;
 }
 
+/** Milliseconds between two pictures while nobody walks. A little less than two frames of a usual screen. */
+const REST = 28;
 const CROWD = 380;
 /** Where the camera is before anybody has come in. */
 const WATCH = { eye: new Vector3(1.5, 15.72, 136.9), look: new Vector3(3.4, 15.9, 120) };
@@ -121,6 +124,7 @@ const places: readonly { id: CardId; x: number; z: number; near: number }[] = [
   { id: "yard", ...spots.yard, near: 19 },
   { id: "room", ...spots.room, near: 11 },
   { id: "geoscan", ...spots.geoscan, near: 14 },
+  { id: "downside", ...spots.downside, near: 10 },
   { id: "factory", ...spots.island, near: 24 },
 ];
 
@@ -297,6 +301,7 @@ export class World {
       { place: new Arcade(host, materials), ...spots.arcade },
       { place: new Yard(host, story.found.has("balloons"), materials), ...spots.yard },
       { place: new GeoScan(host, materials), ...spots.geoscan },
+      { place: new Downside(host, materials), ...spots.downside },
       { place: new Room(host, story.found.has("room"), materials), ...spots.room },
       { place: new Bench(host, story.found.has("bench"), materials), ...BENCH, radius: 5 },
       { place: new Lap(host, materials), x: 0, z: 0, radius: 200 },
@@ -604,18 +609,21 @@ export class World {
     if (!this.drawn) this.shift.now.copy(this.shift.goal);
   }
 
+  /** A page lies over the valley, so nothing in it can be used. */
+  busy = false;
+
   /** The page of a place was closed. */
   close() {
     this.opened = undefined;
   }
 
   use() {
-    this.near?.use();
+    if (!this.busy) this.near?.use();
   }
 
   /** The other answer, where there are two. */
   refuse() {
-    this.near?.other?.use();
+    if (!this.busy) this.near?.other?.use();
   }
 
   private act(gesture: Gesture) {
@@ -696,14 +704,22 @@ export class World {
     this.before = performance.now();
     const tick = (now: number) => {
       this.frame = requestAnimationFrame(tick);
+      // Nobody walks, so half of the pictures are enough. The other half is a cooler computer.
+      const resting = this.resting;
+      if (resting && now - this.before < REST) return;
       // The first frame can carry a time from before this began.
       const passed = Math.max(0, now - this.before) / 1000;
       this.before = now;
-      this.lens.watch(passed);
+      if (!resting || passed > 0.05) this.lens.watch(passed);
       this.step(Math.min(passed, 0.1));
       this.draw(passed);
     };
     this.frame = requestAnimationFrame(tick);
+  }
+
+  /** Before somebody walks, and while they read, as soon as the picture is as good as it gets. */
+  private get resting() {
+    return this.lens.settled && !this.flight && (!this.walking || (this.busy && this.walker.speed < 0.1));
   }
 
   /** One moment of the valley. */

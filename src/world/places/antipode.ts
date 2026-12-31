@@ -316,7 +316,7 @@ export class Antipode implements Place {
           !this.asked
             ? "Ask for a page from here"
             : this.planet.nearby
-              ? "Let one place answer everybody"
+              ? "Serve from the origin only"
               : "Let the nearest copy answer",
         use: () => this.press(),
       },
@@ -399,7 +399,7 @@ export class Antipode implements Place {
     context.fillStyle = "#060a10";
     context.fillRect(0, 0, width, height);
     write("Antipode", 0.26, 0.16, 0.36, { bold: true });
-    write("Learn Cloudflare by running a small planet", 0.26, 0.6, 0.165, { color: "#c4d0e0" });
+    write("Hands-on Cloudflare training", 0.26, 0.6, 0.165, { color: "#c4d0e0" });
     context.fillStyle = "#1d2836";
     context.fillRect(0.26, 0.92, width - 0.52, 0.012);
     const rows = [
@@ -452,19 +452,11 @@ export class Antipode implements Place {
     if (planet.nearby) {
       this.near = ms;
       this.nearName = last.to.name;
-      host.note(
-        "asked",
-        `You brought an answer from ${this.far} milliseconds down to ${ms}, for somebody on the other side.`,
-      );
-      host.say(
-        `${ms} milliseconds. The same page, from a copy in ${last.to.name}. Everybody up there just got it too.`,
-      );
+      host.note("asked", `At Antipode, you reduced latency from ${this.far} ms to ${ms} ms.`);
+      host.say(`${ms} milliseconds. The same page, served from ${last.to.name}.`);
     } else {
       this.far = ms;
-      if (!this.asked)
-        host.say(
-          `${ms} milliseconds until the page was here. The only copy is in Chile, and light doesn’t hurry for anybody.`,
-        );
+      if (!this.asked) host.say(`${ms} milliseconds. The only copy is in Chile.`);
     }
     this.asked = true;
     this.board.write();

@@ -252,7 +252,7 @@ export class GeoScan implements Place {
           if (this.state === "guess") return `Guess: ${districts[this.guess]?.name}`;
           return this.state === "done" ? "Start again" : undefined;
         },
-        detail: () => (this.state === "guess" ? `Where will it be busy at ${HOUR}:00?` : undefined),
+        detail: () => (this.state === "guess" ? `Choose the busiest district at ${HOUR}:00` : undefined),
         use: () => this.go(),
       },
     ];
@@ -295,7 +295,7 @@ export class GeoScan implements Place {
     host.sound?.mend();
     if (right) host.act("cheer");
     host.say(right ? lines.right : lines.wrong(districts[best]?.name ?? ""), lines.end);
-    host.note("geoscan", "You compared your own guess with a forecast, and asked how sure it was.");
+    host.note("geoscan", "At GeoScan, you compared your prediction with a forecast.");
     this.write();
   }
 
@@ -328,13 +328,13 @@ export class GeoScan implements Place {
     context.fillStyle = "#06090e";
     context.fillRect(0, 0, width, height);
     write("GeoScan", edge, 0.26, 0.56, { bold: true });
-    write("AI crime forecasting, with a mobile app", edge, 0.98, 0.25, { color: "#c9d5e4" });
-    write("Academic project, shown with a made-up city.", edge, 1.34, 0.18, { color: QUIET });
+    write("AI crime forecasting and mobile app", edge, 0.98, 0.25, { color: "#c9d5e4" });
+    write("Academic project. Demo with synthetic data.", edge, 1.34, 0.18, { color: QUIET });
     const wide = 3.3;
     const said = {
-      start: "Can twelve weeks of reports tell where the next evening will be busy?",
+      start: "Twelve weeks of reports, and a forecast for the next evening",
       history: `Week ${Math.min(WEEKS, Math.floor(this.weeks) + 1)} of ${WEEKS}`,
-      guess: `Your guess first. Where will it be busy at ${clock(HOUR)}?`,
+      guess: `Which district will be busiest at ${clock(HOUR)}?`,
       forecast: `Forecast for ${clock(this.hour)}`,
       done: `Forecast for ${clock(HOUR)}`,
     }[state];
@@ -357,7 +357,7 @@ export class GeoScan implements Place {
       write(`You said ${districts[this.guess]?.name}.`, edge, next + 0.62, 0.2, { color: QUIET });
     } else if (state === "guess")
       write("Walk around the table to choose a district.", edge, next + 0.06, 0.2, { color: QUIET, wide });
-    write("It forecasts places, and never people.", edge, height - 0.52, 0.18, { color: LIGHT });
+    write("Forecasts places and times, never individuals.", edge, height - 0.52, 0.18, { color: LIGHT });
 
     // One row for each district. First the weeks that were, and then the hours that come.
     const hours = state === "forecast" || state === "done";

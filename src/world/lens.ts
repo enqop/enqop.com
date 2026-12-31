@@ -24,7 +24,11 @@ const LEVELS = [
 ] as const;
 /** Slower than this for a while, in seconds a frame, and the picture becomes simpler. */
 const SLOW = 1 / 40;
-const PATIENCE = 45;
+/** Seconds of slow frames before that happens. One frame counts for this much at most: anything can stop once. */
+const PATIENCE = 1.1;
+const HICCUP = 0.12;
+/** From this level on, the shadows are drawn only every third time. */
+const LAZY = 3;
 /** This many good frames in a row, and it can have more detail. */
 const EASY = 80;
 const QUICK = 1 / 50;
@@ -95,6 +99,7 @@ export class Lens {
   private best = 0;
   private slow = 0;
   private quick = 0;
+  private drawn = 0;
 
   constructor(canvas: HTMLCanvasElement, scene: Scene, camera: PerspectiveCamera, gentle: boolean) {
     this.renderer = new WebGLRenderer({ canvas, powerPreference: "high-performance" });
@@ -149,19 +154,28 @@ export class Lens {
     if (uniform) uniform.value = value;
   }
 
+  /** It has found the best picture for this computer. */
+  get settled() {
+    return this.level <= this.best;
+  }
+
   draw(delta: number) {
+    const { shadowMap } = this.renderer;
+    shadowMap.autoUpdate = this.level < LAZY;
+    if (!shadowMap.autoUpdate && ++this.drawn % 3 === 0) shadowMap.needsUpdate = true;
     this.composer.render(delta);
   }
 
   /** Looks at how long the frames take. Gives up detail when they take too long, and adds some while there is time. */
   watch(passed: number) {
-    this.slow = Math.max(0, this.slow + (passed > SLOW ? 1 : -2));
+    this.slow = Math.max(0, this.slow + (passed > SLOW ? Math.min(passed, HICCUP) : -2 * passed));
     this.quick = passed < QUICK ? this.quick + 1 : 0;
     const worse = this.slow >= PATIENCE && this.level < LEVELS.length - 1;
     const better = this.quick >= EASY && this.level > this.best;
     if (!worse && !better) return;
     this.slow = this.quick = 0;
-    this.level += worse ? 1 : -1;
+    // Far too slow goes down two steps, so that nobody waits for the relief.
+    this.level = worse ? Math.min(LEVELS.length - 1, this.level + (passed > 0.09 ? 2 : 1)) : this.level - 1;
     // What was too much once isn't tried again.
     if (worse) this.best = this.level;
     this.resize(this.size.x, this.size.y);

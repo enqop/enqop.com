@@ -155,7 +155,7 @@ export class Yard implements Place {
 
     const sign = new Sign(shared, 3.1, 0.86, ({ write }) => {
       write("The yard", 0.05, 0.04, 0.27, { bold: true, color: "#fff3dc" });
-      write("For when nothing has to be shipped", 0.05, 0.47, 0.15, { color: "#d9c8ae" });
+      write("Sport, chess and puzzles", 0.05, 0.47, 0.15, { color: "#d9c8ae" });
     });
     const gate = { x: x - 11.4, z: z - 9 };
     const facing = Math.atan2(-11, -3);
@@ -239,7 +239,7 @@ export class Yard implements Place {
     board.broken = 0;
     host.sound?.crack();
     if (this.boards.some(({ broken }) => broken === undefined)) return;
-    host.say("Three. Enrique practised Taekwondo. You learn to aim at what is behind the board.");
+    host.say("All three broken. Enrique has practised Taekwondo.");
     host.find("boards");
     this.rebuilt = 22;
   }

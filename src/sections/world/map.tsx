@@ -19,11 +19,12 @@ const pins: readonly { id: CardId; x: number; z: number; named?: "below" | "abov
   { id: "dot", ...spots.dot, named: "above" },
   { id: "wakeful", ...spots.wakeful, named: "below" },
   { id: "antipode", ...spots.antipode, named: "above" },
+  { id: "downside", ...spots.downside, named: "below" },
   { id: "meadow", ...spots.meadow, named: "below" },
-  { id: "chain", x: -8, z: 84 },
-  { id: "cabin", ...spots.cabin },
-  { id: "yard", x: 38, z: 132 },
-  { id: "room", ...spots.room },
+  { id: "chain", x: -8, z: 84, named: "above" },
+  { id: "cabin", ...spots.cabin, named: "below" },
+  { id: "yard", x: 38, z: 132, named: "above" },
+  { id: "room", ...spots.room, named: "below" },
 ];
 
 const LEFT = -152;

@@ -2,6 +2,7 @@ import * as React from "react";
 import { type ThemeName, themes } from "@/cards";
 import { type CardId, isCard } from "@/content/checks";
 import type { View, World } from "@/world/world";
+import { usePlace } from "./place";
 import { useSettings } from "./settings";
 
 /** The words at the start are on the left, so what they are about stands more to the right. */
@@ -22,13 +23,16 @@ const canDraw = (canvas: HTMLCanvasElement) =>
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const fromAddress = () => {
-  const id = decodeURIComponent(location.hash.slice(1));
+  // Anybody can write an address, so it can be anything.
+  const id = location.hash.slice(1).toLowerCase();
   return isCard(id) ? id : undefined;
 };
 
-/** The address names the page that is open, so that somebody can send it to somebody else. */
-const toAddress = (card: CardId | undefined) =>
-  history.replaceState(null, "", card ? `#${card}` : location.pathname + location.search);
+/** Somebody with little data decides first whether they want the valley. */
+const thrifty = () => (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+
+/** Whether a page lies below the valley, as in the styles, and not beside it. */
+const stacked = () => window.innerWidth <= 832 && window.innerHeight > 480;
 
 /** The valley behind the page, and what the two tell each other. */
 export function useWorld() {
@@ -37,6 +41,10 @@ export function useWorld() {
   const ready = React.useRef(false);
   /** What somebody wanted before the valley was there. */
   const wish = React.useRef<() => void>(undefined);
+  /** Brings somebody back to where they were when the graphics card gave up. */
+  const back = React.useRef<() => void>(undefined);
+  /** Loads the valley, if it waits to be asked. */
+  const load = React.useRef<() => void>(undefined);
   const [presence, setPresence] = React.useState<Presence>("coming");
   /** Why there is no valley. */
   const [reason, setReason] = React.useState<string>();
@@ -51,6 +59,9 @@ export function useWorld() {
   const card = drawer === "places" ? undefined : drawer;
   const index = drawer === "places";
   const [muted, setMuted] = React.useState(false);
+  const silent = React.useRef(muted);
+  silent.current = muted;
+  const place = usePlace(drawer, setDrawer);
   const { mode, setMode, theme, setTheme } = useSettings();
   const now = React.useRef({ mode, theme });
   now.current = { mode, theme };
@@ -59,37 +70,41 @@ export function useWorld() {
   const when = React.useCallback((act: (world: World) => void) => {
     if (ready.current && world.current) return act(world.current);
     wish.current = () => world.current && act(world.current);
+    load.current?.();
     setWaiting(true);
   }, []);
 
-  const show = React.useCallback((next: CardId | undefined) => {
-    setDrawer(next);
-    toAddress(next);
+  /** Whatever they wanted before, they want something else now. */
+  const forget = React.useCallback(() => {
+    wish.current = undefined;
+    setWaiting(false);
   }, []);
 
   /** The map and the list of places. The same button closes them again. */
   const toggleIndex = React.useCallback(() => {
     world.current?.controls.free();
-    toAddress(undefined);
-    setDrawer((drawer) => (drawer === "places" ? undefined : "places"));
-  }, []);
+    if (place.open()) world.current?.close();
+    forget();
+    place.toggle();
+  }, [forget, place]);
   const flip = React.useCallback(() => setMode((mode) => (mode === "dark" ? "light" : "dark")), [setMode]);
 
   const visit = React.useCallback(
     (next: CardId) => {
-      show(next);
+      place.show(next);
       when((world) => {
         world.enter(true);
         world.visit(next);
       });
     },
-    [show, when],
+    [place, when],
   );
 
   const close = React.useCallback(() => {
-    show(undefined);
+    forget();
+    place.show(undefined);
     world.current?.close();
-  }, [show]);
+  }, [forget, place]);
 
   const enter = React.useCallback(() => when((world) => world.enter()), [when]);
 
@@ -129,13 +144,14 @@ export function useWorld() {
         const { walking, walker } = made;
         if (walking) {
           last.current = { x: walker.x, z: walker.z };
-          wish.current = () => world.current?.enter(true, last.current);
+          back.current = () => world.current?.enter(true, last.current);
         }
         setPresence("coming");
         setAttempt(1);
       };
       made.onView = setView;
-      made.onCard = (next) => show(next);
+      made.onCard = (next) => place.show(next);
+      made.muted = silent.current;
       made.onWear = (name) => setTheme(name as ThemeName);
       made.onLight = (light) => setMode(light ? "light" : "dark");
       made.onKey = (code) => {
@@ -144,8 +160,8 @@ export function useWorld() {
         if (code === "KeyN") setMuted((muted) => !muted);
       };
       made.resize(element.clientWidth, element.clientHeight);
-      if (window.innerWidth > 832) made.lean(START);
-      else made.lean(0, LIFT);
+      if (stacked()) made.lean(0, LIFT);
+      else made.lean(START);
       observer.observe(element);
       document.addEventListener("visibilitychange", seen);
       element.addEventListener("webglcontextlost", lost);
@@ -154,8 +170,9 @@ export function useWorld() {
         ready.current = true;
         setPresence("here");
         setWaiting(false);
+        back.current?.();
         wish.current?.();
-        wish.current = undefined;
+        back.current = wish.current = undefined;
       };
       seen();
       stop = () => {
@@ -169,19 +186,22 @@ export function useWorld() {
     };
 
     // The words come first. The valley takes a moment of hard work, and nothing else can happen during it.
-    const timer = setTimeout(() => {
+    const start = () => {
+      load.current = undefined;
       begin().catch((error: unknown) => {
         if (gone) return;
         console.warn("The valley can’t be shown here.", error);
         give(error instanceof Error ? error.message : String(error));
       });
-    }, 120);
+    };
+    if (thrifty()) load.current = start;
+    const timer = thrifty() ? undefined : setTimeout(start, 120);
     return () => {
       gone = true;
       clearTimeout(timer);
       stop?.();
     };
-  }, [show, attempt, toggleIndex, flip, setMode, setTheme]);
+  }, [place, attempt, toggleIndex, flip, setMode, setTheme]);
 
   /** Once more, from the beginning. */
   const retry = React.useCallback(() => {
@@ -193,12 +213,16 @@ export function useWorld() {
   React.useEffect(() => {
     const go = () => {
       const next = fromAddress();
-      if (next) visit(next);
+      if (next) return visit(next);
+      const open = place.open();
+      place.leave();
+      if (open) world.current?.close();
     };
-    go();
-    window.addEventListener("hashchange", go);
-    return () => window.removeEventListener("hashchange", go);
-  }, [visit]);
+    if (location.hash) go();
+    // The buttons of the browser, and an address that somebody writes.
+    window.addEventListener("popstate", go);
+    return () => window.removeEventListener("popstate", go);
+  }, [visit, place]);
 
   // What lies over the valley covers a part of it. On a narrow window it lies below, and the middle stays.
   const walking = view?.walking === true;
@@ -207,7 +231,7 @@ export function useWorld() {
     const read = card !== undefined || walking;
     const lean = () => {
       const { innerWidth: width } = window;
-      if (width <= 832) world.current?.lean(0, covered ? -0.3 : walking ? 0 : LIFT);
+      if (stacked()) world.current?.lean(0, covered ? -0.3 : walking ? 0 : LIFT);
       else if (covered) world.current?.lean(read ? -Math.min(0.24, 240 / width) : START * 1.75);
       else world.current?.lean(walking ? 0 : START);
     };
@@ -219,6 +243,25 @@ export function useWorld() {
   React.useEffect(() => {
     if (world.current) world.current.muted = muted;
   }, [muted]);
+
+  // What is behind a page can't be used by accident.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new valley has to hear it too
+  React.useEffect(() => {
+    if (world.current) world.current.busy = covered;
+  }, [covered, presence]);
+
+  // Before somebody walks, the valley doesn't listen to keys yet, and these two work everywhere.
+  React.useEffect(() => {
+    if (walking) return;
+    const press = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
+      if (event.code === "KeyL") flip();
+      if (event.code === "KeyM") toggleIndex();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [walking, flip, toggleIndex]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the valley reads the colours of the page, which are these
   React.useEffect(() => {

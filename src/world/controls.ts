@@ -119,6 +119,11 @@ export class Controls {
     if (this.caught) return this.turn(event.movementX, event.movementY, TURN);
     const pointer = this.pointers.get(event.pointerId);
     if (!pointer) return;
+    // The mouse was let go over something else.
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      this.pointers.delete(event.pointerId);
+      return;
+    }
     const { clientX: x, clientY: y } = event;
     pointer.far += Math.abs(x - pointer.x) + Math.abs(y - pointer.y);
     if (pointer.moves) {

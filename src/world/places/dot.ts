@@ -321,7 +321,7 @@ export class Dot implements Place {
     context.textAlign = "left";
     if (!story) {
       const running = this.night > 0;
-      const end = write(running ? "Reading the night" : "It reads the news, so I don’t have to.", 0.4, 0.95, 0.52, {
+      const end = write(running ? "Reading the night" : "An automated daily technology briefing", 0.4, 0.95, 0.52, {
         family: serif,
         bold: true,
         color: ink,
@@ -329,7 +329,7 @@ export class Dot implements Place {
       });
       if (!running) {
         write(
-          "Every night it goes through what was written about AI, engineering and security. In the morning there is one page, with a source for every claim.",
+          "Overnight coverage of AI, engineering and security, condensed into one page with a source for every claim.",
           0.4,
           end + 0.1,
           0.27,
@@ -407,7 +407,7 @@ export class Dot implements Place {
     host.sound?.pass();
     host.act("cheer");
     host.say(question.yes);
-    host.note("dot", "You read a whole morning page, and remembered what was on it.");
+    host.note("dot", "At Dot, you read a briefing and answered its question.");
     host.find("dot");
   }
 

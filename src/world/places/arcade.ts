@@ -373,7 +373,7 @@ export class Arcade implements Place {
         context.shadowBlur = 40;
         write("GAMES", 0.35, 0.16, 1.05, { bold: true, color: "#ffd9ec", wide: 20 });
         context.shadowColor = "#38c6ff";
-        write("Designed and built by Enrique. Two of them can be played here.", 0.38, 1.66, 0.36, {
+        write("Designed and built by Enrique. Two are playable here.", 0.38, 1.66, 0.36, {
           color: "#bfeaff",
           wide: 20,
         });

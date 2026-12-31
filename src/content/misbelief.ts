@@ -14,15 +14,15 @@ export const beliefs = [
 /** The lab in the valley: a small system with one mistake in it. Everything in it is made up. */
 export const lab = {
   title: "Misbelief",
-  about: "Interactive cybersecurity learning",
-  steps: ["Attack it", "Look inside", "Find the belief", "Repair it"],
+  about: "Hands-on security training",
+  steps: ["Exploit", "Analyse", "Find the assumption", "Fix"],
   owner: "You",
   mine: { id: 41, to: "You", text: "Your library card is ready." },
   theirs: { id: 42, to: "Somebody else", text: "Dear Ada, the test results are back." },
   code: [
     { text: 'app.get("/letters/:id", signedIn, (request, reply) => {' },
     { text: "  const letter = letters.find(request.params.id);" },
-    { text: "  // Whose letter is it? Nobody asks.", bad: true },
+    { text: "  // The owner is never checked.", bad: true },
     { text: "  reply.send(letter);" },
     { text: "});" },
   ],

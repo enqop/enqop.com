@@ -92,7 +92,7 @@ export class Pier implements Place {
     });
     const sign = new Sign(shared, 2.7, 1.2, ({ write }) => {
       write("zooid", 0.08, 0.06, 0.32, { bold: true });
-      write("One living creature, made of everyone who stars it.", 0.08, 0.5, 0.19, { color: "#c3ccda", wide: 2.5 });
+      write("A generative creature built from its GitHub community.", 0.08, 0.5, 0.19, { color: "#c3ccda", wide: 2.5 });
     });
     const beside = { x: SHORE.x - Math.cos(yaw) * 2.6, z: SHORE.z + Math.sin(yaw) * 2.6 };
     kit.box([2.9, 1.35, 0.1], dark, beside.x, DECK + 0.65, beside.z, yaw + Math.PI, 0.03);
@@ -136,8 +136,8 @@ export class Pier implements Place {
     this.riding = true;
     this.gone = this.speed = this.hold = this.told = this.back = 0;
     host.sound?.sing();
-    host.note("cell", "You became one of its lights. Yours is the orange one.");
-    host.say("Hold on. One of its lights is yours now, the orange one. That is all it takes: one star, one cell.");
+    host.note("cell", "At zooid, you flew over the valley.");
+    host.say("Each star on GitHub adds one cell. Yours is the orange one.");
   }
 
   /** They fall from here, and can glide. */
@@ -148,7 +148,7 @@ export class Pier implements Place {
     host.walker.drop();
     host.sound?.fly();
     if (!host.passed("zooid")) {
-      host.say("Will anybody care? If they are a part of it, they will. That was zooid.");
+      host.say("That was zooid. The repository is linked on its page.");
       host.pass("zooid");
     }
   }

@@ -206,7 +206,7 @@ export class Hoop {
 
   private miss() {
     this.missed++;
-    if (this.missed === 1 && !this.hits) this.host.say("Close. Jump first, and let go when you are at the top.");
+    if (this.missed === 1 && !this.hits) this.host.say("Close. Jump, and release at the top.");
   }
 
   private score() {
@@ -217,10 +217,10 @@ export class Hoop {
     host.sound?.swish();
     host.act("cheer");
     if (this.hits === 1) {
-      host.say("Nothing but net. Enrique plays, too. The wind is easier in here.");
-      host.note("hoop", "You threw a ball until it went in.");
+      host.say("Nice shot. Enrique plays basketball, too.");
+      host.note("hoop", "In the yard, you scored a basket.");
       host.find("hoop");
-    } else if (this.hits === 5) host.say("Five. You know that there is a whole portfolio out there?");
+    } else if (this.hits === 5) host.say("Five baskets.");
   }
 
   update(delta: number) {

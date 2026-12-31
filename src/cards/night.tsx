@@ -10,17 +10,17 @@ export function verdict(live: readonly boolean[]) {
   const queued = night.filter(({ good }, index) => !live[index] && good);
   if (escaped.length)
     return {
-      title: escaped.length === 1 ? "One mistake went live" : `${escaped.length} mistakes went live`,
-      text: "The proof looked good each time. Ask who wrote it, and what happens if it’s wrong.",
+      title: escaped.length === 1 ? "One faulty change was released" : `${escaped.length} faulty changes were released`,
+      text: "Check who produced the evidence, and whether the change can be rolled back.",
     };
   if (queued.length > 1)
     return {
-      title: "Nothing broke, and nearly everything waits for you",
-      text: "That is safe. It’s also a queue, and it grows every night.",
+      title: "No incidents, but safe changes are still queued",
+      text: "Holding every change is safe, but the review queue keeps growing.",
     };
   return {
-    title: "You did what I want a machine to do",
-    text: "What could be proved and undone went live. The rest waits for a person. The hard part is doing it for every change, every night, and being able to show why.",
+    title: "Correct release decisions",
+    text: "Verified, reversible changes were released, and the rest are held for review. Software Factory aims to make these decisions automatically, with a record of the evidence.",
   };
 }
 
@@ -54,7 +54,7 @@ export function Night() {
                 <span className="type-body block font-medium">{what}</span>
                 {(live[index] || !good) && (
                   <span className="type-small block text-muted-foreground">
-                    {live[index] ? truth : `It would have been wrong. ${truth}`}
+                    {live[index] ? truth : `Correctly held. ${truth}`}
                   </span>
                 )}
               </span>
@@ -88,7 +88,7 @@ export function Night() {
         ]}
       />
       <Row>
-        <Button onClick={() => decide(true)}>Let it go live</Button>
+        <Button onClick={() => decide(true)}>Release</Button>
         <Button variant="outline" onClick={() => decide(false)}>
           Wait for a person
         </Button>

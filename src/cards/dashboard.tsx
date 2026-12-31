@@ -15,7 +15,10 @@ const shades = [
 ];
 const TALL = 28;
 const sum = (day: readonly number[]) => day.reduce((all, one) => all + one, 0);
-const daysAgo = (index: number, many: number) => (index === many - 1 ? "Today" : `${many - 1 - index} days ago`);
+function daysAgo(index: number, many: number) {
+  const ago = many - 1 - index;
+  return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : `${ago} days ago`;
+}
 
 const states: Record<Update["state"] | "merged", { tone: Tone; name: string }> = {
   ready: { tone: "success", name: "Ready" },
@@ -32,8 +35,8 @@ function Holes({ merged }: { merged: boolean }) {
   return (
     <figure>
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <span className="type-label">Known holes by day</span>
-        <span className="type-small text-muted-foreground tabular-nums" aria-live="polite">
+        <span className="type-label">Open vulnerabilities by day</span>
+        <span className="type-small text-muted-foreground tabular-nums">
           {daysAgo(index, shown.length)}: {sum(day)}
         </span>
       </figcaption>
@@ -67,7 +70,7 @@ function Holes({ merged }: { merged: boolean }) {
         ))}
       </ul>
       <table className="sr-only">
-        <caption>Known holes by day</caption>
+        <caption>Open vulnerabilities by day</caption>
         <thead>
           <tr>
             <th>Day</th>
@@ -133,11 +136,18 @@ export function Dashboard() {
             { value: "code", label: "Code" },
           ]}
         />
-        <span className="type-small ms-auto text-muted-foreground">Made-up data</span>
-        <Button size="sm" variant="outline" onClick={scan} disabled={scanning || merging}>
+        <span className="type-small ms-auto text-muted-foreground">Sample data</span>
+        <Button size="sm" variant="outline" onClick={scan} disabled={scanning || merging} focusableWhenDisabled>
           Scan now
         </Button>
       </header>
+      <p role="status" className="sr-only">
+        {scanning
+          ? `Scanning ${repos.length} repositories`
+          : merging
+            ? "Merging"
+            : `${left} ${left === 1 ? "fix" : "fixes"} ready, 1 key to revoke`}
+      </p>
       <div className="flex min-h-88 flex-col gap-5 p-4">
         {scanning ? (
           <div className="m-auto w-full max-w-72 text-center">
@@ -157,26 +167,24 @@ export function Dashboard() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <p className="type-title text-balance">
                 {left
-                  ? `${left} ${left === 1 ? "fix is" : "fixes are"} ready. One key needs you.`
-                  : "One key needs you."}
+                  ? `${left} ${left === 1 ? "fix" : "fixes"} ready, 1 key to revoke`
+                  : "Fixes merged, 1 key to revoke"}
               </p>
-              {left > 0 && (
-                <Button onClick={() => setMerging(true)} loading={merging}>
-                  Merge what is ready
-                </Button>
-              )}
+              <Button onClick={() => setMerging(true)} loading={merging} disabled={left === 0} focusableWhenDisabled>
+                {left ? "Merge ready fixes" : "Merged"}
+              </Button>
             </div>
             <Holes merged={left === 0} />
             <div className="rounded-control bg-muted p-3">
-              <p className="type-label">A payment key, still in the history</p>
+              <p className="type-label">Payment key in the Git history</p>
               <p className="mt-1 font-mono text-sm">{key.what}</p>
               <p className="type-small mt-1 text-muted-foreground">
-                {key.where}. Removing the line doesn’t help. Make a new key first.
+                {key.where}. Revoke the key first, because deleting the line doesn’t remove it.
               </p>
             </div>
             <p className="type-small text-muted-foreground">
-              {repos.length - count("unknown")} of {repos.length} repositories checked. “playground” wouldn’t open, so
-              it isn’t called safe.
+              {repos.length - count("unknown")} of {repos.length} repositories checked. “playground” couldn’t be cloned,
+              so it isn’t reported as safe.
             </p>
           </>
         ) : view === "updates" ? (
@@ -206,9 +214,7 @@ export function Dashboard() {
                 </li>
               ))}
             </ul>
-            <Text className="type-small">
-              A pattern is a question and not a verdict. It shows the line, and a person decides.
-            </Text>
+            <Text className="type-small">Pattern matches need manual review.</Text>
           </>
         )}
       </div>

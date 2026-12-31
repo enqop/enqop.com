@@ -29,6 +29,7 @@ export const spots = {
   yard: { x: 34, z: 132, y: 12.6, radius: 17 },
   room: { x: 122, z: 52, y: 5.8, radius: 7 },
   geoscan: { x: 98, z: -46, y: 6, radius: 12 },
+  downside: { x: 38, z: 94, y: 5.4, radius: 9 },
   pitch: { x: -80, z: 128, y: 7.4, radius: 15 },
 } as const;
 export type Spot = keyof typeof spots;
@@ -99,6 +100,11 @@ export const paths: readonly (readonly (readonly [x: number, z: number])[])[] = 
     [88, -41],
   ],
   [
+    [28, 69],
+    [33, 78],
+    [36.5, 86],
+  ],
+  [
     [3, 123],
     [11, 119],
     [21, 124],
@@ -163,7 +169,7 @@ function floorOf(spot: Spot, x: number, z: number) {
   return 1 - smooth(radius, radius + 13, Math.hypot(x - cx, z - cz));
 }
 
-const later = ["livery", "arcade", "dot", "yard", "room", "geoscan", "pitch"] as const;
+const later = ["livery", "arcade", "dot", "yard", "room", "geoscan", "downside", "pitch"] as const;
 const FLAT = ["cabin", "wakeful", "antipode", "feint", "misbelief", "vulnt", "meadow", "island", ...later] as const;
 
 /** The height of the ground, before it is put on a grid. */
@@ -220,6 +226,7 @@ export class Land {
           floorOf("dot", x, z),
           floorOf("yard", x, z) * 0.55,
           floorOf("geoscan", x, z) * 0.9,
+          floorOf("downside", x, z) * 0.7,
         );
         const pitch = floorOf("pitch", x, z);
         const grass =

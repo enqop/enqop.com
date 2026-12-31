@@ -125,7 +125,7 @@ export class Stones implements Place {
       label: () => {
         if (this.chain.broken !== undefined) return "Check the hash";
         const { card, name } = (areas[index] ?? areas[0]).proof;
-        return card === "chain" ? "Read about the blockchain work" : `See ${name}`;
+        return card === "chain" ? "Blockchain experience" : `See ${name}`;
       },
       use: () => {
         if (this.chain.broken !== undefined) this.check(index);
@@ -152,17 +152,17 @@ export class Stones implements Place {
       host.sound?.tick(false);
       host.say(
         index < broken
-          ? `Block ${index} is unchanged. Follow the green line until it stops.`
-          : `Block ${index} is unchanged too, but it holds a different hash for the block before it. Look further up the hill.`,
+          ? `Block ${index} is valid. Follow the green line to where it stops.`
+          : `Block ${index} is valid, but its previous hash doesn’t match. Look further up the hill.`,
       );
       return;
     }
     this.mend();
     host.find("stone");
     host.sound?.mend();
-    host.note("chain", "You found the one block that somebody had changed, by its hash.");
+    host.note("chain", "At the chain, you found the altered block by its hash.");
     host.say(
-      "One word in it had been changed: the faucet is on Solana, not on Bitcoin. The next block still held the old hash, so it couldn’t be hidden. The record is whole again, and the bridge is coming up.",
+      "The language had been changed from Solidity to Python, so its hash no longer matched. The chain is valid again, and the bridge is rising.",
     );
   }
 

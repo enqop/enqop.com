@@ -46,7 +46,7 @@ export function Start({ presence, reason, waiting, onEnter, onIndex, onRetry, mo
       </div>
       <p className="type-small needs-script mt-5 max-w-[46ch] text-muted-foreground">
         {possible
-          ? "AI agents built this valley overnight. Walk through my projects, try each one, and decide whether it’s ready to go live. Best with sound."
+          ? "Explore my projects in 3D and try their demos, or open the list. Best with sound."
           : `3D isn’t available here, so the valley stays a picture. Every project still has its page. (${reason})`}
       </p>
       <nav aria-label="Profiles" className="-ms-3 mt-3">

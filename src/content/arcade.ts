@@ -57,22 +57,21 @@ export const mutators = [
 export type Mutator = (typeof mutators)[number];
 
 export const freekick = {
-  first: "Goal. Now choose what changes. It stays for the rest of the run, and it adds up.",
-  goal: "In. Pick the next change.",
-  many: (count: number) => `${count} goals with one kick. This is where the name comes from.`,
-  missed: "Saved. The yellow line shows where it will go, so wait until it bends past the wall.",
-  over: (goals: number) =>
-    `That was the last life, with ${goals} ${goals === 1 ? "goal" : "goals"}. A new run begins, and all changes are gone.`,
+  first: "Goal. Choose a modifier. It lasts for the rest of the run.",
+  goal: "Goal. Choose the next modifier.",
+  many: (count: number) => `${count} goals with one kick.`,
+  missed: "Saved. Shoot when the yellow line bends past the wall.",
+  over: (goals: number) => `That was the last life, with ${goals} ${goals === 1 ? "goal" : "goals"}. A new run begins.`,
 } as const;
 
 export const follower = {
-  begin: ["You have one new follower.", "Keep walking. The longer you wait, the more of them fit into the picture."],
+  begin: ["You have one new follower.", "Keep walking. The longer you wait, the more fit into the picture."],
   taken: (count: number) =>
     count > 6
-      ? `${count} in one picture. That will do well.`
+      ? `${count} in one picture.`
       : count > 2
-        ? `${count} of them. With more patience there would be more.`
-        : "Smile. You weren’t alone in it.",
+        ? `${count} in one picture. Wait longer for more.`
+        : "One in the picture. Wait longer for more.",
 } as const;
 
 export const doors = ["red", "blue", "green"] as const;
@@ -102,15 +101,14 @@ export const possible = (claims: readonly Claim[]) =>
   );
 
 export const bear = {
-  hello:
-    "That voice belongs to a bear. There’s honey behind one of the doors. He always lies, and he’s very proud of it.",
-  right: ["Honey. He didn’t expect that you’d think.", "Again. Now he’s annoyed."],
-  empty: "Empty. You can hear him laughing. Think about what it means that he always lies.",
-  caught: "That was the bear. He says he isn’t angry. So he is.",
-  won: "All three. You took every sentence and turned it around. That’s one of Enrique’s games: 100 Doors, 1 Bear.",
+  hello: "There’s honey behind one of these doors, and a bear that always lies.",
+  right: ["Correct. Next round.", "Correct. Last round."],
+  empty: "Empty. Every statement is a lie, so invert it.",
+  caught: "That was the bear. Try again.",
+  won: "All three rounds solved. This is based on Enrique’s game 100 Doors, 1 Bear.",
 } as const;
 
 export const domino = {
-  start: "The first one is as tall as your thumb. Each one after it is half as big again.",
-  end: "Eleven steps, from a thumb to a house. Enrique made a game of it. It ends with Mount Everest.",
+  start: "Each domino is 1.5 times the size of the one before it.",
+  end: "Eleven steps, from a thumb to a house. In Enrique’s game Knock Over Everest, it continues to Mount Everest.",
 } as const;

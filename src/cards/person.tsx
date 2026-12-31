@@ -1,10 +1,10 @@
-import { ArrowUpRight, Check } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import portrait from "@/assets/portrait.webp";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { type FindId, finds } from "@/content/finds";
 import { profiles } from "@/content/links";
 import type { CardProps } from "./index";
-import { Facts, Part, Row, Strong, Text } from "./parts";
+import { Facts, Part, Row, Text } from "./parts";
 
 export function Who({ onVisit }: CardProps) {
   return (
@@ -19,13 +19,13 @@ export function Who({ onVisit }: CardProps) {
           className="surface h-auto w-28 shrink-0"
         />
         <Text>
-          I studied computer science with a specialisation in artificial intelligence. I build products end to end, and
-          my focus now is autonomous software engineering: agents that do real work, and the controls that make that
-          work safe to release.
+          I design and build full-stack products, from architecture to deployment, and hold a computer science degree
+          with a specialisation in artificial intelligence. My current focus is autonomous software engineering: agent
+          orchestration, independent verification and controlled releases.
         </Text>
       </div>
       <Row>
-        <Button onClick={() => onVisit("factory")}>What I’m building now</Button>
+        <Button onClick={() => onVisit("factory")}>Current work</Button>
         <Button variant="outline" onClick={() => onVisit("contact")}>
           Contact me
         </Button>
@@ -35,25 +35,24 @@ export function Who({ onVisit }: CardProps) {
           items={[
             {
               term: "AI and agents",
-              description:
-                "Agents that plan, build and review, the orchestration between them, and workflow automation",
+              description: "Planning, coding and review agents, multi-agent orchestration and workflow automation",
             },
             {
               term: "Full-stack",
-              description: "Frontends, APIs and databases, and the infrastructure and deployments behind them",
+              description: "Frontends, APIs, databases, infrastructure and deployments",
             },
             {
               term: "Blockchain",
-              description: "Smart contracts, NFTs, games and a faucet, across Ethereum, Solana, Ronin and Canton",
+              description: "Smart contracts, web3 apps, wallets, NFTs and a faucet. Ethereum, Solana, Ronin and Canton",
             },
             {
               term: "Security",
-              description: "Security tools for developers, and a platform for learning it hands-on",
+              description: "Developer security tooling and a hands-on training platform",
             },
             { term: "Commerce", description: "Shopify storefronts and e-commerce" },
             {
               term: "Search",
-              description: "Technical SEO, analytics, and optimising pages for speed, visibility and results",
+              description: "Technical SEO, analytics, page speed and conversion",
             },
             {
               term: "Education",
@@ -65,13 +64,12 @@ export function Who({ onVisit }: CardProps) {
       </Part>
       <Part name="How I work">
         <Text>
-          I work across the whole of a product: architecture, frontend, backend, data, APIs and deployment. That has
-          included technical leadership, training the people who use what we built, and a talk on{" "}
-          <Strong>software engineering best practices</Strong>.
+          I work across architecture, frontend, backend, data, APIs and deployment. I’ve also led technical work,
+          trained end users and given a talk on software engineering best practices.
         </Text>
         <Text>
-          I use AI in every part of that, and I direct it the way I would direct a team: a clear outcome, an independent
-          review, and evidence before anything is released.
+          I use AI agents throughout development, with defined acceptance criteria, independent review and automated
+          tests before release.
         </Text>
       </Part>
       <Part name="Technologies">
@@ -93,9 +91,7 @@ export function Who({ onVisit }: CardProps) {
 export function Contact() {
   return (
     <>
-      <Text>
-        For a role, a product, or a question about anything in this valley. A message on X reaches me directly.
-      </Text>
+      <Text>For roles, product work or questions about a project, message me on X.</Text>
       <ul aria-label="Profiles" className="flex flex-col gap-2">
         {profiles.map(({ name, href, handle, what }, index) => (
           <li key={name}>
@@ -121,35 +117,30 @@ export function Contact() {
 }
 
 const life: readonly { id: FindId; term: string; description: string }[] = [
-  { id: "lap", term: "Marathons", description: "I run them. The lake here is a shorter course" },
-  { id: "chess", term: "Chess", description: "I’ve played in tournaments" },
-  { id: "hoop", term: "Basketball", description: "I play it" },
-  { id: "boards", term: "Taekwondo", description: "I practised it" },
-  { id: "balloons", term: "Programming contests", description: "I competed in college" },
-  { id: "bear", term: "Puzzle games", description: "I play them, and I design them" },
+  { id: "lap", term: "Running", description: "A timed lap of the lake" },
+  { id: "hoop", term: "Basketball", description: "The hoop in the yard" },
+  { id: "boards", term: "Taekwondo", description: "Three boards to break" },
+  { id: "chess", term: "Chess", description: "A mate in two" },
+  { id: "balloons", term: "Programming contests", description: "Three contest problems" },
+  { id: "bear", term: "Puzzle design", description: "Three doors, from 100 Doors, 1 Bear" },
 ];
 
 /** The person. Whoever plays in the yard sees it being ticked off. */
 export function OffTheClock({ found }: CardProps) {
   return (
     <>
-      <Text>Most of what I do outside of work is about practice, or about a problem that takes a while.</Text>
-      <ul className="divide-y divide-separator">
-        {life.map(({ id, term, description }) => (
-          <li key={id} className="flex items-start justify-between gap-4 py-3 first:pt-0">
-            <span>
-              <span className="type-body block font-medium">{term}</span>
-              <span className="type-body block text-muted-foreground">{description}</span>
-            </span>
-            {found.includes(id) && (
-              <span className="type-small flex shrink-0 items-center gap-1 text-success-text">
-                <Check aria-hidden className="size-3.5" /> Done
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      <Text className="type-small">You can try each of them somewhere in this valley.</Text>
+      <Text>
+        I run marathons, play basketball and have practised Taekwondo. I’ve played in chess tournaments, and competed in
+        programming contests in college.
+      </Text>
+      <Part name="In the valley">
+        <Facts
+          items={life.map(({ id, term, description }) => ({
+            term,
+            description: found.includes(id) ? `${description} (completed)` : description,
+          }))}
+        />
+      </Part>
     </>
   );
 }

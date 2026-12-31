@@ -261,7 +261,7 @@ export class Misbelief implements Place {
             : this.step === 0
               ? `GET /letters/${this.shown === "start" ? 41 : "42"}`
               : this.step === 3
-                ? "Which repair stops the attack?"
+                ? "Which fix stops the attack?"
                 : undefined,
         use: () => this.go(),
         other: {
@@ -273,7 +273,7 @@ export class Misbelief implements Place {
         id: `belief-${index}`,
         at: new Vector3(solid.x + (x - solid.x) * 0.1, y + 1, solid.z + (z - solid.z) * 0.1),
         reach: 4.4,
-        label: () => (this.step === 2 && !this.stones[index]?.falls ? "Push this belief over" : undefined),
+        label: () => (this.step === 2 && !this.stones[index]?.falls ? "Push this one over" : undefined),
         use: () => this.push(index),
       })),
     ];
@@ -425,7 +425,7 @@ export class Misbelief implements Place {
     this.show("tested");
     host.sound?.mend();
     if (!first) return;
-    host.note("belief", `You broke into a small system, and repaired it. The belief was: “${beliefs[WRONG]}”`);
+    host.note("belief", `At Misbelief, you exploited and fixed an access control flaw.`);
     host.say(...lines.done);
     host.pass("misbelief");
   }
@@ -453,7 +453,7 @@ export class Misbelief implements Place {
       write("post.valley.example/letters/", 0.85, 1.72, 0.3, { mono: true, color: INK.quiet });
       write(String(id), 6.1, 1.72, 0.3, { mono: true, bold: true, color: id === 42 ? INK.red : INK.green });
       if (shown === "start") {
-        write("You are signed in. Two letters are waiting, and one of them is yours.", 0.85, 2.6, 0.42, {
+        write("You’re signed in. Two letters are stored, and one is yours.", 0.85, 2.6, 0.42, {
           bold: true,
           wide: 10.4,
         });
@@ -464,7 +464,7 @@ export class Misbelief implements Place {
       write(`To: ${letter.to}`, 0.85, 2.5, 0.28, { color: shown === "mine" ? INK.green : INK.red });
       write(letter.text, 0.85, 2.98, 0.46, { bold: true, wide: 10.4 });
       write(
-        shown === "mine" ? "What happens if you ask for the next number?" : "You just read somebody else’s letter.",
+        shown === "mine" ? "What happens if you request the next number?" : "You read someone else’s letter.",
         0.85,
         4.35,
         0.32,
@@ -486,11 +486,11 @@ export class Misbelief implements Place {
     }
     const said =
       step === 2
-        ? "Which belief let you in? Find its stone, and push it over."
+        ? "Which assumption let you in? Find its stone, and push it over."
         : step === 3
           ? shown === "wrong"
-            ? "Hidden isn’t locked. The attack still works."
-            : "Now repair it. The same attack will be run against your repair."
+            ? "Hiding the numbers doesn’t restrict access."
+            : "Now fix it. The same attack will run against your fix."
           : shown === "tested"
             ? "9 attacks stopped, and your own letter still opens."
             : "Running the attacks again…";

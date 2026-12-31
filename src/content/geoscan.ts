@@ -26,11 +26,10 @@ export function forecast(hour: number) {
 export const day = Array.from({ length: 24 }, (_, hour) => forecast(hour));
 
 export const geoscan = {
-  hello: "A city that doesn’t exist, with incidents that never happened. GeoScan is real, and it stays private.",
-  history:
-    "Twelve weeks of reports, one dot each. Walk around the table, and guess where the next evening will be busy.",
-  right: "You saw it, too. The model says the same, and it also says how sure it is.",
+  hello: "This is a fictional city with synthetic data. GeoScan itself is private.",
+  history: "Each dot is one report, over twelve weeks. Choose the district you expect to be busiest next evening.",
+  right: "That matches the forecast, which also shows its probability.",
   wrong: (name: string) =>
-    `The model expects more around the ${name}. It weighs the hour, and not only the number of dots.`,
-  end: "It forecasts places and hours. It says nothing about people, and that is the most important line in it.",
+    `The forecast is highest around the ${name}, because it weighs the hour as well as the total.`,
+  end: "It forecasts places and times, never individuals.",
 } as const;

@@ -89,7 +89,7 @@ export class Orders {
         },
         detail: () => {
           const order = this.now ?? orders[this.pick];
-          if (waits()) return "Release northern lights to the whole valley. This can’t be undone.";
+          if (waits()) return "Release the northern lights to the whole valley. This can’t be rolled back.";
           return this.now ? undefined : order?.ask;
         },
         use: () => (waits() ? this.advance() : this.begin()),
@@ -156,7 +156,7 @@ export class Orders {
     host.sound?.pass();
     host.act("cheer");
     host.say(...now.live);
-    host.note("order", `You ordered ${now.name.toLowerCase()}, and watched every step until it was live.`);
+    host.note("order", `At the Software Factory, you took ${now.name.toLowerCase()} from order to release.`);
     this.now = undefined;
     this.pick = Math.max(
       0,
@@ -171,13 +171,19 @@ export class Orders {
     context.fillRect(0, 0, width, height);
     write("Software Factory", 0.45, 0.24, 0.42, { bold: true });
     context.textAlign = "right";
-    write("Simulation of work in progress", width - 0.45, 0.34, 0.2, { color: QUIET, wide: 8 });
+    write("Simulation of a project in development", width - 0.45, 0.34, 0.2, { color: QUIET, wide: 8 });
     context.textAlign = "left";
     const order = now ?? orders[this.pick];
-    write(now ? now.ask : "Agents take an order from idea to production. Place one at the desk.", 0.45, 0.86, 0.25, {
-      color: now ? INK : QUIET,
-      wide: 10.4,
-    });
+    write(
+      now ? now.ask : "From order to release, with independent verification. Place one at the desk.",
+      0.45,
+      0.86,
+      0.25,
+      {
+        color: now ? INK : QUIET,
+        wide: 10.4,
+      },
+    );
     const active = now?.steps[step];
     const at = active ? floors.findIndex(({ id }) => id === active.floor) : -1;
     const failed = now?.steps.slice(0, step).some(({ fails }) => fails);
@@ -210,7 +216,7 @@ export class Orders {
     if (failed) write("Sent back once", 0.45, 4.5, 0.18, { color: RED });
     write("What they write", 4.9, 2.85, 0.18, { color: QUIET });
     if (!now) {
-      write("Nobody is working on an order right now.", 4.9, 3.2, 0.2, { color: QUIET });
+      write("No active orders.", 4.9, 3.2, 0.2, { color: QUIET });
       return;
     }
     lines.slice(-4).forEach((line, index, all) => {

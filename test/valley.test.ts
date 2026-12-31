@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { possible, rounds } from "@/content/arcade";
 import { areas, forged, record } from "@/content/chain";
 import { checks, isCard, pages, questions } from "@/content/checks";
+import { drop, positions, type Side } from "@/content/downside";
 import { fakes, shift } from "@/content/feint";
 import { finds } from "@/content/finds";
 import { districts, forecast, HOUR } from "@/content/geoscan";
@@ -93,6 +94,21 @@ describe("what the places say", () => {
 });
 
 describe("what can be played", () => {
+  it("has exactly one drop that wins each position of Downside,", () => {
+    const sides: Side[] = [0, 1, 2, 3];
+    for (const board of positions) {
+      const wins = sides.flatMap((side) => [0, 1, 2].filter((lane) => drop(board, side, lane)?.line));
+      expect(wins).toHaveLength(1);
+    }
+  });
+
+  it("moves every mark away from the side of the drop", () => {
+    const [first = []] = positions;
+    // O.X/O.X/.XO, dropped from the right into the top row.
+    expect(drop(first, 1, 0)?.board).toEqual([2, 1, 1, 2, 1, 0, 1, 2, 0]);
+    expect(drop([1, 0, 0, 2, 0, 0, 1, 0, 0], 0, 0)).toBeUndefined();
+  });
+
   it("has honey behind exactly one door in each round, and a bear that lies", () => {
     for (const claims of rounds) expect(new Set(possible(claims).map(({ honey }) => honey)).size).toBe(1);
   });

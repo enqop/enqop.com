@@ -130,7 +130,7 @@ describe("the valley", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("heading", { name: "Antipode" })).toBeNull();
     expect(world.close).toHaveBeenCalledOnce();
-    expect(location.hash).toBe("");
+    await vi.waitFor(() => expect(location.hash).toBe(""));
   });
 
   it("begins again with less detail when the graphics card gives up, and stops after the second time", async () => {
@@ -170,6 +170,23 @@ describe("the valley", () => {
     expect(world.visit).toHaveBeenCalledWith("factory");
   });
 
+  it("closes a page with the Back button, and doesn't open it again", async () => {
+    const { world } = await arrive();
+    press("Show me the work");
+    choose(/^Antipode/);
+    act(() => history.back());
+    await vi.waitFor(() => expect(screen.queryByRole("heading", { name: "Antipode" })).toBeNull());
+    expect(location.hash).toBe("");
+    act(() => world.onReady?.());
+    expect(screen.queryByRole("heading", { name: "Antipode" })).toBeNull();
+  });
+
+  it("survives an address that isn't one", async () => {
+    history.replaceState(null, "", "/#%");
+    await arrive();
+    expect(screen.getByRole("button", { name: "Walk in" })).toBeTruthy();
+  });
+
   it("goes through every page with one button, and comes back to the first", async () => {
     await arrive();
     press("Show me the work");
@@ -196,14 +213,14 @@ describe("the valley", () => {
     act(() =>
       world.onView?.({
         ...view,
-        prompt: { id: "approve", label: "Approve the morning" },
+        prompt: { id: "approve", label: "Approve the release" },
         line: "So we waited for you.",
         passed: ["zooid", "misbelief", "feint"],
       }),
     );
     expect(screen.getByText("So we waited for you.")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "3 of 5 questions are answered" })).toBeTruthy();
-    press(/^Approve the morning/);
+    expect(screen.getByRole("img", { name: "3 of 5 demos are completed" })).toBeTruthy();
+    press(/^Approve the release/);
     expect(world.use).toHaveBeenCalledOnce();
   });
 
@@ -271,16 +288,16 @@ describe("the night at the gate", () => {
   const right = night.map(({ good }) => good);
 
   it("notices a mistake that went live, and a person who has to do everything", () => {
-    expect(verdict(right.map(() => true)).title).toMatch(/mistakes went live/);
-    expect(verdict(right.map(() => false)).title).toMatch(/waits for you/);
-    expect(verdict(right).title).toMatch(/what I want a machine to do/);
+    expect(verdict(right.map(() => true)).title).toMatch(/faulty changes were released/);
+    expect(verdict(right.map(() => false)).title).toMatch(/still queued/);
+    expect(verdict(right).title).toMatch(/Correct release decisions/);
   });
 
   it("asks one change after the other, and then tells how it went", () => {
     render(<Night />);
     for (const { what, good } of night) {
       expect(screen.getByRole("heading").textContent).toBe(what);
-      press(good ? "Let it go live" : "Wait for a person");
+      press(good ? "Release" : "Wait for a person");
     }
     expect(screen.getByRole("heading").textContent).toBe(verdict(right).title);
     press("Another night");
@@ -336,7 +353,7 @@ describe("every page", () => {
     for (const id of ["factory", "misbelief"] as const) {
       const { Body } = cards[id];
       const { unmount } = render(<Body onVisit={nothing} found={[]} theme="onyx" onTheme={nothing} />);
-      expect(screen.getByRole("heading", { name: "Where it stands" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Status" })).toBeTruthy();
       expect(screen.queryByRole("link", { name: /on GitHub/ })).toBeNull();
       unmount();
     }
