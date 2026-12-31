@@ -1,5 +1,5 @@
 /** Where things are on a planet, and how long an answer needs to get there. The sums are Antipode's. */
-import { cities, dataCenters, land, observatory, type Place } from "@/content/earth";
+import { cities, dataCenters, observatory, type Place } from "@/content/earth";
 
 export type Vector = readonly [x: number, y: number, z: number];
 
@@ -13,10 +13,6 @@ const TRIPS = 3;
 export function toVector({ lat, lon }: Pick<Place, "lat" | "lon">): Vector {
   const around = Math.cos(lat * RAD);
   return [around * Math.sin(lon * RAD), Math.sin(lat * RAD), around * Math.cos(lon * RAD)];
-}
-
-export function toPlace(name: string, [x, y, z]: Vector): Place {
-  return { name, lat: Math.asin(Math.max(-1, Math.min(1, y))) / RAD, lon: Math.atan2(x, z) / RAD };
 }
 
 export function kilometers(a: Place, b: Place) {
@@ -41,22 +37,6 @@ export function answer(from: Place, nearby: boolean): Answer {
   const to = nearby ? nearest(from) : observatory;
   const roundTrip = 1 + 0.016 * kilometers(from, to);
   return { from, to, ms: Math.round(TRIPS * (roundTrip + LAST_MILE)) };
-}
-
-/** Evenly spread points on the ball, only where there is land. */
-export function landDots(count: number): Vector[] {
-  const bits = Uint8Array.from(atob(land), (letter) => letter.charCodeAt(0));
-  const dots: Vector[] = [];
-  for (let i = 0; i < count; i++) {
-    const y = 1 - ((i + 0.5) / count) * 2;
-    const around = i * Math.PI * (3 - Math.sqrt(5));
-    const ring = Math.sqrt(1 - y * y);
-    const dot: Vector = [Math.sin(around) * ring, y, Math.cos(around) * ring];
-    const { lat, lon } = toPlace("", dot);
-    const bit = Math.min(179, Math.floor(90 - lat)) * 360 + Math.min(359, Math.floor(lon + 180));
-    if (((bits[bit >> 3] ?? 0) >> (7 - (bit & 7))) & 1) dots.push(dot);
-  }
-  return dots;
 }
 
 export { cities, dataCenters, observatory };

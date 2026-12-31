@@ -22,7 +22,7 @@ const grain = (dark: number) => ({
     float worn = clouds(inWorld.xz * 1.3 + inWorld.y * 1.7) * 0.7 + noise(inWorld.xz * 9.0 + inWorld.y * 7.0) * 0.3;
     // What is built stays dark at noon, so that the writing on it can be read.
     diffuseColor.rgb *= (0.62 + 0.76 * worn) * mix(1.0, dark_, day);
-    diffuseColor.rgb = mix(diffuseColor.rgb, ${snowColor}, snowOn(inWorld) * 0.7 * smoothstep(0.25, 0.6, worn));
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${snowColor}, snowOn(inWorld) * 0.85 * smoothstep(0.12, 0.42, worn));
   `.replace("dark_", dark.toFixed(2)),
 });
 

@@ -6,18 +6,19 @@ import {
   Float32BufferAttribute,
   Group,
   InstancedMesh,
-  LineBasicMaterial,
   LineCurve3,
-  LineSegments,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   QuadraticBezierCurve3,
+  type ShaderMaterial,
   SphereGeometry,
   Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { type Air, air, finish, paint, skin } from "@/world/air";
 import { Builder, buildings } from "./buildings";
 import type { Palette } from "./colors";
 import type { Vector } from "./globe";
@@ -44,7 +45,9 @@ const pipes: readonly Pipe[] = [
   { from: "queue", to: "worker", traffic: 4 },
 ];
 
-const FLOOR = 0.16;
+const FLOOR = 0.15;
+/** Half of how wide a channel in the floor is. */
+const CHANNEL = 0.2;
 const SPEED = 4.2;
 const DESKS = 10;
 
@@ -61,6 +64,35 @@ const spot = (end: Vector | Service) =>
   typeof end === "string"
     ? new Vector3(buildings[end].at[0], FLOOR, buildings[end].at[1])
     : new Vector3(...end).setY(FLOOR);
+
+const channelVertex = /* glsl */ `
+  attribute vec2 way; // meters from its start, and from -1 to 1 across
+  varying vec2 at;
+  varying vec3 world;
+  void main() {
+    at = way;
+    vec4 place = modelMatrix * vec4(position, 1.0);
+    world = place.xyz;
+    gl_Position = projectionMatrix * viewMatrix * place;
+  }
+`;
+/** A channel with an edge of light, and arrows that show which way it goes. */
+const channelFragment = /* glsl */ `
+  uniform vec3 color;
+  uniform float moved;
+  varying vec2 at;
+  varying vec3 world;
+  ${air}
+  void main() {
+    float side = abs(at.y);
+    float edge = smoothstep(0.80, 0.88, side) * (1.0 - smoothstep(0.96, 1.0, side));
+    float arrow = fract((at.x - moved) * 1.6 + side * 0.42);
+    float chevron = smoothstep(0.0, 0.06, arrow) * (1.0 - smoothstep(0.16, 0.30, arrow)) * (1.0 - smoothstep(0.5, 0.62, side));
+    vec3 result = vec3(0.020, 0.025, 0.033) * (1.0 + day * 2.5) + color * (edge * 0.8 + chevron * 0.42 + 0.035);
+    gl_FragColor = vec4(inAir(result, world), 1.0);
+    ${finish}
+  }
+`;
 
 /** Along the floor with one step to the side, and round corners. */
 function route(pipe: Pipe) {
@@ -90,6 +122,7 @@ function route(pipe: Pipe) {
 export class Shop {
   readonly group = new Group();
   private readonly palette: Palette;
+  private readonly shared: Air;
   private readonly builder: Builder;
   private readonly flows;
   private readonly requests;
@@ -100,19 +133,21 @@ export class Shop {
   private shown = 0;
 
   /** `person` is somebody who looks towards the checkout, in the size of the shop. */
-  constructor(palette: Palette, person: BufferGeometry) {
+  constructor(palette: Palette, person: BufferGeometry, shared: Air, foot: number) {
     this.palette = palette;
-    this.builder = new Builder(palette);
+    this.shared = shared;
+    this.builder = new Builder(palette, shared, foot);
     for (const service of services) this.group.add(this.builder.build(service));
 
     this.flows = pipes.map((pipe) => {
       const path = route(pipe);
-      return { ...pipe, path, length: path.getLength(), moved: Math.random() * 10 };
+      const channel = this.dig(path);
+      this.group.add(channel);
+      return { ...pipe, path, length: path.getLength(), moved: Math.random() * 10, channel };
     });
-    this.group.add(this.drawFloor());
 
     const total = pipes.reduce((sum, { traffic }) => sum + traffic, 0);
-    this.requests = this.repeat(new SphereGeometry(0.045, 12, 8), new MeshBasicMaterial(), total);
+    this.requests = this.repeat(new SphereGeometry(0.062, 14, 10), new MeshBasicMaterial(), total);
     this.people = this.repeat(person, new MeshStandardMaterial({ roughness: 0.6 }), ROOM);
     this.desks = this.repeat(
       new RoundedBoxGeometry(0.24, 0.14, 0.24, 2, 0.04),
@@ -138,7 +173,7 @@ export class Shop {
     material: M,
     count: number,
   ) {
-    const mesh = new InstancedMesh(geometry, material, count);
+    const mesh = new InstancedMesh(geometry, skin(material, this.shared), count);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
@@ -146,22 +181,31 @@ export class Shop {
     return mesh;
   }
 
-  private drawFloor() {
-    const points = this.flows.flatMap(({ path }) => {
-      const way = path.getSpacedPoints(80);
-      return way.slice(1).flatMap((point, index) => [way[index] ?? point, point]);
-    });
+  /** A flat band along a path. */
+  private dig(path: CurvePath<Vector3>) {
+    const steps = 120;
+    const long = path.getLength();
+    const [positions, ways, index]: [number[], number[], number[]] = [[], [], []];
+    for (let i = 0; i <= steps; i++) {
+      const at = path.getPointAt(i / steps);
+      const { x, z } = path.getTangentAt(i / steps);
+      for (const side of [-1, 1]) {
+        positions.push(at.x - z * side * CHANNEL, 0.035, at.z + x * side * CHANNEL);
+        ways.push((i / steps) * long, side);
+      }
+      if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    }
     const geometry = new BufferGeometry();
-    geometry.setAttribute(
-      "position",
-      new Float32BufferAttribute(
-        points.flatMap(({ x, z }) => [x, 0.03, z]),
-        3,
-      ),
-    );
-    return new LineSegments(
+    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("way", new Float32BufferAttribute(ways, 2));
+    geometry.setIndex(index);
+    return new Mesh<BufferGeometry, ShaderMaterial>(
       geometry,
-      new LineBasicMaterial({ color: this.palette.muted, transparent: true, opacity: 0.45 }),
+      paint(this.shared, {
+        uniforms: { color: { value: this.palette.flow.clone() }, moved: { value: 0 } },
+        vertexShader: channelVertex,
+        fragmentShader: channelFragment,
+      }),
     );
   }
 
@@ -175,21 +219,15 @@ export class Shop {
     }
   }
 
-  /** After the colours of the theme have changed. */
-  paint() {
-    this.builder.paint();
-    for (let i = 0; i < ROOM; i++) this.people.setColorAt(i, this.crowd());
-    if (this.people.instanceColor) this.people.instanceColor.needsUpdate = true;
-  }
-
   private colorOf(state: Health["states"][Service]): Color {
     return this.palette[state];
   }
 
   update(delta: number, health: Health) {
+    this.builder.update(delta, health);
     for (const [service, material] of this.builder.lights)
       material.color.lerp(
-        this.bright.copy(this.colorOf(health.states[service])).multiplyScalar(0.62),
+        this.bright.copy(this.colorOf(health.states[service])).multiplyScalar(0.72),
         Math.min(1, delta * 6),
       );
 
@@ -199,6 +237,9 @@ export class Shop {
       const stuck = flow.from === "checkout" || flow.to === "worker" || flow.from === "queue";
       flow.moved += delta * SPEED * (slow && stuck ? 0.12 : 1);
       const color = slow && flow.to === "payments" ? this.palette.failing : this.palette.flow;
+      const { color: tone, moved } = flow.channel.material.uniforms;
+      tone?.value.lerp(color, Math.min(1, delta * 5));
+      if (moved) moved.value = flow.moved % 100;
       for (let i = 0; i < flow.traffic; i++, index++) {
         // Requests are not soldiers: a fixed offset for each keeps them from marching in step.
         const offset = ((i + 0.55 * Math.sin(i * 12.9898)) / flow.traffic + 1) * flow.length;
@@ -207,7 +248,7 @@ export class Shop {
         this.pose.scale.setScalar(Math.min(1, at * 6));
         this.pose.updateMatrix();
         this.requests.setMatrixAt(index, this.pose.matrix);
-        this.requests.setColorAt(index, this.bright.copy(color).multiplyScalar(1.7));
+        this.requests.setColorAt(index, this.bright.copy(color).multiplyScalar(1.5));
       }
     }
     this.requests.instanceMatrix.needsUpdate = true;

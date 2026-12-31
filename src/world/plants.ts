@@ -28,6 +28,7 @@ const grassVertex = /* glsl */ `
   uniform float tall;
   uniform float inner;
   uniform vec3 feet;
+  uniform vec4 will[4];
   varying vec3 world;
   varying vec3 side;
   varying float up;
@@ -41,6 +42,8 @@ const grassVertex = /* glsl */ `
     float thick = noise(root * 0.13 + 3.0);
     float height = tall * (0.45 + 0.75 * place.z) * (0.4 + 0.95 * thick) * smoothstep(0.25, 0.9, here.a);
     float away = distance(root, cameraPosition.xz);
+    // Most of it lies under the snow.
+    height *= 1.0 - will[3].a * (0.42 + 0.3 * place.w);
     height *= 1.0 - smoothstep(reach * 0.34, reach * 0.5, away);
     // The wide blades only stand where they look narrow.
     height *= smoothstep(inner * 0.6, inner + 0.01, away);
@@ -80,6 +83,7 @@ const grassFragment = /* glsl */ `
     vec3 way = normalize(world - cameraPosition);
     vec3 blade = mix(vec3(0.075, 0.120, 0.062), vec3(0.200, 0.235, 0.110), tone) * (0.16 + 0.84 * up);
     blade = tinted(blade, seasonAt(0, world.xz));
+    blade = mix(blade, ${snowColor} * 0.85, seasonAt(3, world.xz).a * (0.25 + 0.55 * up));
     vec3 facing = side * sign(-dot(side, way));
     vec3 color = blade * (skyLight(vec3(facing.x * 0.4, 0.9, facing.z * 0.4)) + keyLight(facing) * 0.5);
     // Light that comes through a blade from behind it.

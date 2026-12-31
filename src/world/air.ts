@@ -202,7 +202,7 @@ export const snow = /* glsl */ `
     float lies = seasonAt(3, world.xz).a;
     if (lies < 0.01) return 0.0;
     vec3 up = normalize(cross(dFdx(world), dFdy(world)));
-    return lies * smoothstep(0.35, 0.8, abs(up.y) + (noise(world.xz * 3.1) - 0.5) * 0.3);
+    return lies * smoothstep(0.35, 0.8, abs(up.y) + (noise(world.xz * 7.0 + world.y * 5.0) - 0.5) * 0.2);
   }
 `;
 export const snowColor = "vec3(0.46, 0.54, 0.60)";

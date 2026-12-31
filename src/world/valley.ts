@@ -117,7 +117,9 @@ const soil = /* glsl */ `
   float bare = max(steep, smoothstep(40.0, 66.0, here.r + rough_ * 14.0));
   earth = mix(earth, rock, bare);
   float white = seasonAt(3, inWorld.xz).a * smoothstep(0.6, 0.85, up.y) * smoothstep(0.2, 1.2, here.r) * (1.0 - 0.75 * smoothstep(0.3, 0.8, here.g));
-  earth = mix(earth, ${snowColor}, white * smoothstep(0.2, 0.5, rough_ + 0.12));
+  white *= smoothstep(0.02, 0.30, rough_ + 0.1);
+  vec3 drift = ${snowColor} * (0.80 + 0.20 * large + 0.16 * clouds(inWorld.xz * vec2(0.35, 0.8)) + 0.05 * fine);
+  earth = mix(earth, drift, white);
   // Old snow in the high cracks.
   earth = mix(earth, vec3(0.42, 0.46, 0.54), smoothstep(78.0, 100.0, here.r + rough_ * 26.0) * smoothstep(0.55, 0.8, up.y));
   diffuseColor.rgb = earth * (0.8 + 0.4 * fine) * (0.45 + 0.55 * smoothstep(-4.0, 0.3, here.r));

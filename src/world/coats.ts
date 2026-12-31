@@ -11,6 +11,11 @@ export const readCoats = (themes: readonly string[]): Coat[] =>
     const { color } = readLook(theme, false);
     const [part, wool] = seasonOf(theme).coat;
     const cloth = part === "paper" ? color.foreground : color[part];
+    // White cloth would shine like a lamp, so it's a little grey.
     // There is wool in every one of them, so that whoever wears it is never lost in the dark.
-    return { theme, coat: cloth.clone().lerp(WOOL, wool), lining: part === "signal" ? color.foreground : color.signal };
+    return {
+      theme,
+      coat: cloth.clone().lerp(WOOL, wool),
+      lining: part === "signal" ? color.foreground.clone().multiplyScalar(0.6) : color.signal,
+    };
   });

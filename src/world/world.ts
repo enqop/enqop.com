@@ -270,6 +270,7 @@ export class World {
     const cabin = new Cabin(host, materials, coats, (coat) => this.wear(coat));
     this.wakeful = new Wakeful(host, materials, this.lamps);
     this.antipode = new Antipode(host, materials);
+    this.antipode.prepare(this.lens.renderer, gentle ? 1024 : 2048);
     this.pier = new Pier(host, materials);
     const misbelief = new Misbelief(host, materials);
     const feint = new Feint(host, materials);
@@ -361,7 +362,6 @@ export class World {
         part.density = density;
       this.pier.zooid.density = density;
       this.pier.zooid.resize(this.lens.size.x * density, this.lens.size.y * density);
-      this.antipode.pixels = this.lens.size.y * density;
     };
 
     this.walker.place(WAIT.x, WAIT.z, WAIT.heading);
@@ -1031,6 +1031,7 @@ export class World {
       material?.dispose();
     });
     this.titles.dispose();
+    this.antipode.planet.dispose();
     this.photo?.dispose();
     this.lens.dispose();
   }

@@ -1,19 +1,9 @@
-import {
-  CylinderGeometry,
-  Group,
-  type Material,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  SphereGeometry,
-  Vector3,
-} from "three";
+import { CylinderGeometry, Group, Mesh, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildings } from "@/scene/buildings";
 import { Shop } from "@/scene/shop";
 import { System, services } from "@/scene/system";
 import { createBody } from "../agents";
-import { skin } from "../air";
 import { createGlow, Kit, type Materials, Sign } from "../kit";
 import type { Glow, Lamps } from "../lamps";
 import { spots } from "../land";
@@ -51,18 +41,10 @@ export class Wakeful implements Place {
       .scale(1 / SCALE, 1 / SCALE, 1 / SCALE)
       .rotateY(-Math.PI / 2)
       .deleteAttribute("head");
-    this.shop = new Shop(host.palette, person);
+    this.shop = new Shop(host.palette, person, host.shared, y);
     const { group } = this.shop;
     group.position.set(x, y + 0.02, z);
     group.scale.setScalar(SCALE);
-    const done = new Set<Material>();
-    group.traverse((object) => {
-      if (!(object instanceof Mesh)) return;
-      const material = object.material as Material;
-      const lit = material instanceof MeshStandardMaterial || material instanceof MeshBasicMaterial;
-      if (lit && !done.has(material)) skin(material, host.shared);
-      done.add(material);
-    });
     this.group.add(group);
 
     for (const service of services) {

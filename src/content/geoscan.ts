@@ -22,6 +22,9 @@ export function forecast(hour: number) {
   return raw.map((value) => value / sum);
 }
 
+/** How likely every district is at each hour of a day, from midnight on. */
+export const day = Array.from({ length: 24 }, (_, hour) => forecast(hour));
+
 export const geoscan = {
   hello: "A city that doesn’t exist, with incidents that never happened. GeoScan is real, and it stays private.",
   history:
