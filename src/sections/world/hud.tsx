@@ -36,7 +36,7 @@ export function Hud({ view, world, busy, muted, onMuted, mode, onMode, open, onI
     <>
       <div className="valley-top">
         <div className="valley-words">
-          <p className="type-label">
+          <p className="type-label max-sm:whitespace-nowrap">
             Enrique Jose Ortega <span className="font-normal opacity-75 max-sm:hidden">Senior software engineer</span>
           </p>
           <p className="type-small mt-0.5 flex items-center gap-2.5">
@@ -72,14 +72,9 @@ export function Hud({ view, world, busy, muted, onMuted, mode, onMode, open, onI
           <Button variant="secondary" onClick={onIndex} aria-expanded={open === "places"}>
             <MapIcon /> Places
           </Button>
-          <Button
-            variant="secondary"
-            onClick={contact}
-            aria-expanded={open === "contact"}
-            aria-label="Contact"
-            className="max-sm:size-(--control-height) max-sm:px-0"
-          >
-            <AtSign /> <span className="max-sm:hidden">Contact</span>
+          {/* A phone has no room for it next to the name. There it is among the places. */}
+          <Button variant="secondary" onClick={contact} aria-expanded={open === "contact"} className="max-sm:hidden">
+            <AtSign /> Contact
           </Button>
           <ModeButton mode={mode} onMode={onMode} />
           <IconButton

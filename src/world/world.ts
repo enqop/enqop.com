@@ -108,7 +108,7 @@ const BUILT = 0.45;
 /** Where the camera is before anybody has come in. */
 const WATCH = { eye: new Vector3(1.5, 15.72, 136.9), look: new Vector3(3.4, 15.9, 120) };
 /** The same for a tall window, which is narrow: farther away, with the face to the left of the lake. */
-const WATCH_TALL = { eye: new Vector3(3.1, 15.9, 138.9), look: new Vector3(2.7, 16.4, 120) };
+const WATCH_TALL = { eye: new Vector3(3.1, 15.9, 138.9), look: new Vector3(2.1, 16.4, 120) };
 /** Where they wait until then, with their face to whoever looks. */
 const WAIT = { x: 2.3, z: 133.6, heading: Math.PI + 0.12 };
 
@@ -913,7 +913,7 @@ export class World {
       const t = this.calm ? 0 : this.shared.time.value;
       const tall = camera.aspect < 1;
       const { eye, look } = tall ? WATCH_TALL : WATCH;
-      const drift = tall ? 0.3 : 1;
+      const drift = tall ? 0.12 : 1;
       camera.position.copy(eye);
       camera.position.x += Math.sin(t * 0.11) * 1.7 * drift;
       camera.position.y += Math.sin(t * 0.17) * 0.35 * drift;

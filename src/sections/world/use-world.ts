@@ -9,6 +9,8 @@ import { useSettings } from "./settings";
 const START = 0.23;
 /** On a narrow window the words lie below, so they stand higher. */
 const LIFT = -0.25;
+/** On a phone, what is said lies over the lower part. This keeps their feet above it. */
+const STEP_UP = -0.05;
 
 /** What the browser says when it has no WebGL at all. */
 const NONE = "WebGL is off";
@@ -253,7 +255,7 @@ export function useWorld() {
     const read = card !== undefined || walking;
     const lean = () => {
       const { innerWidth: width } = window;
-      if (stacked()) world.current?.lean(0, covered ? -0.3 : walking ? 0 : LIFT);
+      if (stacked()) world.current?.lean(0, covered ? -0.3 : walking ? STEP_UP : LIFT);
       else if (covered) world.current?.lean(read ? -Math.min(0.24, 240 / width) : START * 1.75);
       else world.current?.lean(walking ? 0 : START);
     };

@@ -60,11 +60,9 @@ export class Follow {
     const { yaw, pitch } = controls;
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
     const flat = Math.cos(pitch);
-    this.look.set(
-      this.at.x + c * SHOULDER * (1 - this.lift),
-      this.at.y + 0.22,
-      this.at.z - s * SHOULDER * (1 - this.lift),
-    );
+    // A tall window has no room beside them.
+    const beside = SHOULDER * Math.min(1, this.camera.aspect ** 2) * (1 - this.lift);
+    this.look.set(this.at.x + c * beside, this.at.y + 0.22, this.at.z - s * beside);
     const far = FAR + this.rush * 0.9 + this.lift * 2.4 + this.held * 9;
     this.want.set(this.look.x + s * flat * far, this.look.y - Math.sin(pitch) * far, this.look.z + c * flat * far);
     // Comes closer at once when something is in between, and goes back slowly.

@@ -17,28 +17,9 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { noise } from "./air";
+import { Detail } from "./detail";
 import type { Pace } from "./pace";
 
-/** From the best picture to the quickest: pixels for each point, lights that bleed, smooth edges, share of the grass. */
-const LEVELS = [
-  { density: 2, bloom: true, smooth: 4, grass: 1 },
-  { density: 1.5, bloom: true, smooth: 4, grass: 0.8 },
-  { density: 1.15, bloom: true, smooth: 2, grass: 0.55 },
-  { density: 0.9, bloom: false, smooth: 0, grass: 0.4 },
-  { density: 0.65, bloom: false, smooth: 0, grass: 0.25 },
-] as const;
-/** Slower than this for a while, in seconds a frame, and the picture becomes simpler. */
-const SLOW = 1 / 40;
-/** Seconds of slow frames before that happens. One frame counts for this much at most: anything can stop once. */
-const PATIENCE = 1.1;
-const HICCUP = 0.12;
-/** From this level on, the shadows are drawn only every third time. */
-const LAZY = 3;
-/** This many good frames in a row, and it can have more detail. */
-const EASY = 80;
-const QUICK = 1 / 50;
-/** Where everybody begins, so that no graphics card gets everything at once. */
-const FIRST = 2;
 /** The longest that the first picture waits for the graphics card, in milliseconds. */
 const PATIENT = 20_000;
 /** The same for one piece of work. */
@@ -108,11 +89,7 @@ export class Lens {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly eye: ShaderPass;
-  private level: number = FIRST;
-  /** The best level that is still worth trying. */
-  private best = 0;
-  private slow = 0;
-  private quick = 0;
+  private readonly detail: Detail;
   private drawn = 0;
   private readonly fences: WebGLSync[] = [];
 
@@ -129,13 +106,8 @@ export class Lens {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.composer.addPass(this.eye);
-    // A small screen is mostly a phone, which gets warm.
-    if (Math.min(screen.width, screen.height) < 600) this.best = FIRST;
-    if (gentle) this.level = this.best = LEVELS.length - 1;
-  }
-
-  private get quality() {
-    return LEVELS[this.level] ?? LEVELS[0];
+    // A small screen is mostly a phone.
+    this.detail = new Detail(Math.min(screen.width, screen.height) < 600, gentle);
   }
 
   /** At noon there is much more light, so less of it is let in, and only the sun itself shines. */
@@ -147,8 +119,8 @@ export class Lens {
 
   resize(width: number, height: number) {
     this.size.set(width, height);
-    const { smooth, grass, bloom } = this.quality;
-    const density = Math.min(this.quality.density, window.devicePixelRatio || 1);
+    const { smooth, grass, bloom } = this.detail.quality;
+    const density = Math.min(this.detail.quality.density, window.devicePixelRatio || 1);
     this.renderer.setPixelRatio(density);
     this.renderer.setSize(width, height, false);
     this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = smooth;
@@ -219,7 +191,7 @@ export class Lens {
       if (group) group.push(object);
       else groups.set(key, [object]);
     });
-    composer.renderTarget1.samples = composer.renderTarget2.samples = this.quality.smooth;
+    composer.renderTarget1.samples = composer.renderTarget2.samples = this.detail.quality.smooth;
     composer.setPixelRatio(1);
     composer.setSize(STAMP, STAMP);
     const usual = camera.layers.mask;
@@ -271,29 +243,19 @@ export class Lens {
 
   /** It has found the best picture for this computer. */
   get settled() {
-    return this.level <= this.best;
+    return this.detail.settled;
   }
 
   draw(delta: number) {
     const { shadowMap } = this.renderer;
-    shadowMap.autoUpdate = this.level < LAZY;
+    shadowMap.autoUpdate = !this.detail.lazy;
     if (!shadowMap.autoUpdate && ++this.drawn % 3 === 0) shadowMap.needsUpdate = true;
     this.composer.render(delta);
   }
 
   /** Looks at how long the frames take. Gives up detail when they take too long, and adds some while there is time. */
   watch(passed: number) {
-    this.slow = Math.max(0, this.slow + (passed > SLOW ? Math.min(passed, HICCUP) : -2 * passed));
-    this.quick = passed < QUICK ? this.quick + 1 : 0;
-    const worse = this.slow >= PATIENCE && this.level < LEVELS.length - 1;
-    const better = this.quick >= EASY && this.level > this.best;
-    if (!worse && !better) return;
-    this.slow = this.quick = 0;
-    // Far too slow goes down two steps, so that nobody waits for the relief.
-    this.level = worse ? Math.min(LEVELS.length - 1, this.level + (passed > 0.09 ? 2 : 1)) : this.level - 1;
-    // What was too much once isn't tried again.
-    if (worse) this.best = this.level;
-    this.resize(this.size.x, this.size.y);
+    if (this.detail.watch(passed)) this.resize(this.size.x, this.size.y);
   }
 
   dispose() {
