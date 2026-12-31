@@ -19,8 +19,8 @@ export type Service = (typeof services)[number];
 export type State = "well" | "strained" | "failing";
 
 /** Buyers a second, workers, and how long a purchase keeps one of them busy, in seconds. */
-const BUYERS = 40;
-const WORKERS = 100;
+export const BUYERS = 40;
+export const WORKERS = 100;
 const PURCHASE = { fast: 0.45, slow: 8.1 };
 /** The line refuses more people than this. */
 export const ROOM = 400;
@@ -32,6 +32,8 @@ export interface Health {
   busy: number;
   /** People in the line for them. */
   waiting: number;
+  /** Seconds for one payment. */
+  payment: number;
   /** Seconds from the wish to buy until the ticket. */
   wait: number;
   /** Share of the buyers who get a ticket. */
@@ -74,6 +76,7 @@ export class System {
     return {
       busy: this.working / WORKERS,
       waiting,
+      payment: slow ? PURCHASE.slow : PURCHASE.fast,
       wait,
       sold,
       states: {

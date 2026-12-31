@@ -1,12 +1,19 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  Color,
   CylinderGeometry,
+  ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  Shape,
   SphereGeometry,
+  TorusGeometry,
   Vector3,
 } from "three";
 import { kept, room as lines } from "@/content/room";
@@ -17,7 +24,40 @@ import { spots } from "../land";
 import type { Host, Place, Thing } from "../thing";
 
 const [WIDE, DEEP, TALL] = [8.6, 6.6, 4.3];
-const FOLDS = 26;
+const FOLDS = 52;
+/** From the top of a curtain to its end, with a golden band above the hem. */
+const ROWS = [
+  { down: 0, gold: false },
+  { down: 0.5, gold: false },
+  { down: 0.899, gold: false },
+  { down: 0.9, gold: true },
+  { down: 0.945, gold: true },
+  { down: 0.946, gold: false },
+  { down: 1, gold: false },
+] as const;
+
+const bulb = new Color();
+
+type Box = (
+  size: readonly [number, number, number],
+  material: MeshStandardMaterial,
+  u: number,
+  up: number,
+  v: number,
+) => void;
+/** What the front is made with. `u` goes to the right, and `v` towards whoever comes. */
+interface Front extends Record<"gold" | "dark" | "red" | "brass" | "wood", MeshStandardMaterial> {
+  local: (u: number, up: number, v: number) => Vector3;
+  add: (
+    geometry: BufferGeometry,
+    material: MeshStandardMaterial | MeshBasicMaterial,
+    u: number,
+    up: number,
+    v: number,
+  ) => void;
+  box: Box;
+  yaw: number;
+}
 
 /** Where the lanterns hang, from the road into the forest. */
 const trail = [
@@ -115,6 +155,8 @@ export class Room implements Place {
   readonly glows: Glow[] = [];
   private readonly host: Host;
   private readonly curtains: Mesh<BufferGeometry, MeshStandardMaterial>[];
+  private bulbs: InstancedMesh | undefined;
+  private star: Mesh | undefined;
   private open = 0;
   private time = 0;
   private met: boolean;
@@ -139,7 +181,48 @@ export class Room implements Place {
       const at = local(u, up, v);
       kit.block(size, material, at.x, at.y, at.z, yaw, 0.02);
     };
-    box([WIDE, 0.14, DEEP], wood, 0, 0, 0);
+    const gold = skin(
+      new MeshStandardMaterial({
+        color: 0xc99a52,
+        roughness: 0.34,
+        metalness: 0.55,
+        emissive: 0x3d2408,
+        emissiveIntensity: 0.6,
+      }),
+      shared,
+    );
+    const add = (
+      geometry: BufferGeometry,
+      material: MeshStandardMaterial | MeshBasicMaterial,
+      u: number,
+      up: number,
+      v: number,
+      turn = 0,
+    ) => {
+      const at = local(u, up, v);
+      kit.add(geometry, material, at.x, at.y, at.z, yaw + turn);
+    };
+    // A floor in zigzags, and a deck in front of it.
+    const zigzag = skin(new MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }), shared, {
+      before: "",
+      color: `
+        vec2 from_ = inWorld.xz - vec2(${x.toFixed(2)}, ${z.toFixed(2)});
+        vec2 tile = vec2(from_.x * ${c.toFixed(5)} - from_.y * ${s.toFixed(5)}, from_.x * ${s.toFixed(5)} + from_.y * ${c.toFixed(5)});
+        float zig = fract(tile.y * 1.15 + abs(fract(tile.x * 0.9) - 0.5) * 0.62);
+        float soft = fwidth(tile.y) * 1.6 + 0.005;
+        float white_ = smoothstep(0.5 - soft, 0.5 + soft, zig) * (1.0 - smoothstep(1.0 - soft, 1.0, zig));
+        diffuseColor.rgb = mix(vec3(0.030, 0.018, 0.018), vec3(0.50, 0.44, 0.36), white_);`,
+    });
+    box([WIDE, 0.14, DEEP], zigzag, 0, 0, 0);
+    box([WIDE + 1.4, 0.13, 2.6], wood, 0, 0, DEEP / 2 + 1.3);
+    box([WIDE + 1.7, 0.07, 3.1], dark, 0, -0.01, DEEP / 2 + 1.45);
+    const carpet = skin(
+      new MeshStandardMaterial({ color: 0x9c1a20, roughness: 0.95, emissive: 0x3a0608, emissiveIntensity: 0.6 }),
+      shared,
+    );
+    box([2.5, 0.03, 4.4], carpet, 0, 0.13, DEEP / 2 + 1.35);
+    for (const side of [-1, 1]) box([0.07, 0.034, 4.4], gold, side * 1.2, 0.13, DEEP / 2 + 1.35);
+    this.facade({ local, add, box, yaw, gold, dark, red, brass, wood });
     box([WIDE, TALL, 0.2], red, 0, 0, -DEEP / 2);
     for (const side of [-1, 1]) {
       box([0.2, TALL, DEEP], red, (side * WIDE) / 2, 0, 0);
@@ -148,6 +231,40 @@ export class Room implements Place {
       for (const v of [-1.9, 0.2]) box([0.06, 1.5, 1.6], red, side * (WIDE / 2 - 0.12), 0.3, v);
     }
     box([WIDE + 0.3, 0.55, 0.34], dark, 0, TALL - 0.5, DEEP / 2);
+    // A bench where things are made, with screens that are still on.
+    box([0.85, 0.08, 2.5], wood, WIDE / 2 - 0.56, 0.86, 1.55);
+    for (const v of [0.45, 2.65]) box([0.7, 0.75, 0.1], dark, WIDE / 2 - 0.56, 0.12, v);
+    [
+      { v: 1.0, draw: "code" },
+      { v: 2.05, draw: "phone" },
+    ].forEach(({ v, draw }) => {
+      box([0.07, 0.62, 0.92], dark, WIDE / 2 - 0.42, 1.06, v);
+      box([0.24, 0.12, 0.2], dark, WIDE / 2 - 0.4, 0.94, v);
+      const at = local(WIDE / 2 - 0.465, 1.37, v);
+      const screen = new Sign(
+        shared,
+        0.84,
+        0.54,
+        ({ context, width, height }) => {
+          context.fillStyle = "#0a1220";
+          context.fillRect(0, 0, width, height);
+          if (draw === "code") {
+            for (let i = 0; i < 9; i++) {
+              const inset = 0.05 + ([0, 1, 2, 2, 3, 2, 1, 1, 0][i] ?? 0) * 0.05;
+              context.fillStyle = ["#7de3c3", "#66b8ff", "#e8b04b", "#d8dde6"][i % 4] ?? "";
+              context.fillRect(inset, 0.05 + i * 0.05, 0.14 + ((i * 7) % 5) * 0.07, 0.022);
+            }
+            return;
+          }
+          context.fillStyle = "#66b8ff";
+          for (let i = 0; i < 6; i++)
+            context.fillRect(0.08 + i * 0.12, 0.44 - (0.08 + ((i * 5) % 4) * 0.08), 0.08, 0.08 + ((i * 5) % 4) * 0.08);
+        },
+        { clear: false, density: 300 },
+      ).at(at.x, at.y, at.z, yaw - Math.PI / 2);
+      this.group.add(screen.mesh);
+    });
+    this.glows.push({ at: local(WIDE / 2 - 1.1, 1.6, 1.5), strength: 0.2, bare: true });
     for (const u of [-3, -1, 1, 3]) box([1.6, 0.9, 0.05], red, u, 0.25, -DEEP / 2 + 0.12);
 
     // A sofa, a small table, and a lamp.
@@ -213,6 +330,7 @@ export class Room implements Place {
         roughness: 0.82,
         emissive: 0x5a0c10,
         emissiveIntensity: 0.5,
+        vertexColors: true,
         side: 2,
       }),
       shared,
@@ -222,9 +340,18 @@ export class Room implements Place {
     front.rotation.y = yaw;
     this.curtains = [-1, 1].map(() => {
       const geometry = new BufferGeometry();
-      geometry.setAttribute("position", new Float32BufferAttribute(new Float32Array((FOLDS + 1) * 2 * 3), 3));
+      geometry.setAttribute("position", new Float32BufferAttribute(new Float32Array((FOLDS + 1) * ROWS.length * 3), 3));
       const index: number[] = [];
-      for (let i = 0; i < FOLDS; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+      const many = ROWS.length;
+      const colors: number[] = [];
+      for (let i = 0; i <= FOLDS; i++)
+        ROWS.forEach(({ gold }, row) => {
+          colors.push(...(gold ? [1.3, 3.2, 1.6] : [1, 1, 1]));
+          if (i === FOLDS || row === many - 1) return;
+          const at = i * many + row;
+          index.push(at, at + 1, at + many, at + many, at + 1, at + many + 1);
+        });
+      geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
       geometry.setIndex(index);
       const mesh = new Mesh(geometry, cloth);
       mesh.frustumCulled = false;
@@ -265,6 +392,177 @@ export class Room implements Place {
     this.hang();
   }
 
+  /** The front of a small theatre: columns, posters, and a roof with a name in lights. */
+  private facade({ local, add, box, yaw, gold, dark, red, brass, wood }: Front) {
+    const { shared } = this.host;
+    const front = DEEP / 2;
+    // Boards on the outside, so that it isn't a box.
+    for (let i = 0; i < 13; i++) {
+      const v = -front + 0.25 + i * 0.505;
+      for (const side of [-1, 1]) box([0.07, TALL - 0.1, 0.34], wood, side * (WIDE / 2 + 0.12), 0.05, v);
+    }
+    for (let i = 0; i < 17; i++) box([0.34, TALL - 0.1, 0.07], wood, -WIDE / 2 + 0.27 + i * 0.505, 0.05, -front - 0.12);
+    for (const side of [-1, 1]) {
+      box([0.36, 0.14, DEEP + 0.5], dark, side * (WIDE / 2 + 0.06), TALL - 0.06, 0);
+      for (const u of [2.86, WIDE / 2 - 0.02]) {
+        add(new CylinderGeometry(0.15, 0.17, TALL - 0.75, 20), gold, side * u, TALL / 2 - 0.2, front + 0.24);
+        add(new CylinderGeometry(0.25, 0.25, 0.2, 20), gold, side * u, 0.24, front + 0.24);
+        add(new CylinderGeometry(0.25, 0.18, 0.2, 20), gold, side * u, TALL - 0.6, front + 0.24);
+      }
+    }
+    box([WIDE + 0.5, 0.14, 0.62], gold, 0, TALL - 0.5, front + 0.14);
+
+    // The roof over the door, with the name on three sides.
+    const [wide, high, deep] = [6.6, 1.15, 1.7];
+    const base = TALL - 0.36;
+    box([wide, high, deep], dark, 0, base, front + deep / 2 + 0.1);
+    for (const up of [base - 0.04, base + high - 0.06])
+      box([wide + 0.14, 0.1, deep + 0.14], gold, 0, up, front + deep / 2 + 0.1);
+    const name = ({ context, width, height, write }: Pen, text: string, size: number) => {
+      context.fillStyle = "#f4e6c8";
+      context.fillRect(0, 0, width, height);
+      context.textAlign = "center";
+      write(text, width / 2, (height - size) / 2 - size * 0.16, size, { bold: true, color: "#6d0f14", wide: 9 });
+    };
+    const face = local(0, base + high / 2, front + deep + 0.115);
+    const title = new Sign(shared, wide - 0.5, high - 0.36, (pen) => name(pen, "The Back Room", 0.58), {
+      clear: false,
+    });
+    title.at(face.x, face.y, face.z, yaw);
+    this.group.add(title.mesh);
+    for (const side of [-1, 1]) {
+      const at = local(side * (wide / 2 + 0.012), base + high / 2, front + deep / 2 + 0.1);
+      const beside = new Sign(shared, deep - 0.4, high - 0.36, (pen) => name(pen, "Ideas", 0.42), { clear: false });
+      beside.at(at.x, at.y, at.z, yaw + (side * Math.PI) / 2);
+      this.group.add(beside.mesh);
+    }
+    // Steps up to a star.
+    for (const [w, up, h] of [
+      [5.2, base + high, 0.5],
+      [3.5, base + high + 0.5, 0.45],
+      [1.9, base + high + 0.95, 0.42],
+    ] as const) {
+      box([w, h, 0.5], red, 0, up, front + 0.5);
+      box([w + 0.12, 0.08, 0.6], gold, 0, up + h - 0.04, front + 0.5);
+    }
+    const star = new Shape();
+    for (let i = 0; i < 10; i++) {
+      const out = i % 2 ? 0.17 : 0.42;
+      const turn = (i / 10) * Math.PI * 2;
+      star[i ? "lineTo" : "moveTo"](Math.sin(turn) * out, Math.cos(turn) * out);
+    }
+    this.star = new Mesh(
+      new ExtrudeGeometry(star, { depth: 0.09, bevelEnabled: false }).translate(0, 0, -0.045),
+      createGlow(shared, 0xffc36b, 1.2),
+    );
+    this.star.position.copy(local(0, base + high + 1.95, front + 0.5));
+    this.star.rotation.y = yaw;
+    this.group.add(this.star);
+
+    // Bulbs around the roof, which light up one after the other.
+    const places: Vector3[] = [];
+    for (const up of [base + 0.1, base + high - 0.1]) {
+      for (let i = 0; i <= 26; i++)
+        places.push(local(-wide / 2 + 0.1 + (i / 26) * (wide - 0.2), up, front + deep + 0.14));
+      for (const side of [-1, 1])
+        for (let i = 1; i < 7; i++) places.push(local(side * (wide / 2 + 0.04), up, front + 0.1 + (i / 7) * deep));
+    }
+    this.bulbs = new InstancedMesh(
+      new SphereGeometry(0.05, 10, 8),
+      skin(new MeshBasicMaterial(), shared),
+      places.length,
+    );
+    places.forEach((at, index) => {
+      this.bulbs?.setMatrixAt(index, new Matrix4().makeTranslation(at.x, at.y, at.z));
+      this.bulbs?.setColorAt(index, new Color(1, 0.7, 0.35));
+    });
+    this.group.add(this.bulbs);
+    // Lamps under the roof.
+    const warm = createGlow(shared, 0xffd59a, 1.05);
+    for (const u of [-2.1, 0, 2.1]) add(new CylinderGeometry(0.17, 0.17, 0.05, 20), warm, u, base - 0.06, front + 1.05);
+    this.glows.push(
+      { at: local(-1.6, base - 0.5, front + 1.5), strength: 0.6, bare: true },
+      { at: local(1.6, base - 0.5, front + 1.5), strength: 0.6, bare: true },
+    );
+
+    // Cloth over the door, held up at five points.
+    for (let i = 0; i < 5; i++) {
+      const u = -2.16 + i * 1.08;
+      const swag = new SphereGeometry(1, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+      add(swag.clone().scale(0.6, 0.5, 0.13), red, u, TALL - 0.5, front + 0.13);
+      add(
+        new TorusGeometry(0.58, 0.028, 6, 26, Math.PI).rotateX(Math.PI).scale(1, 0.84, 1),
+        gold,
+        u,
+        TALL - 0.5,
+        front + 0.19,
+      );
+      add(new SphereGeometry(0.07, 12, 10), gold, u - 0.54, TALL - 0.5, front + 0.24);
+    }
+
+    // What is on, and what comes next.
+    const posters = [
+      { u: -3.56, head: "Now showing", text: "Apps, games and courses", ground: "#17324a", tone: "#ffcf7d" },
+      { u: 3.56, head: "Coming soon", text: "The next idea", ground: "#3b1230", tone: "#ff9f8a" },
+    ] as const;
+    for (const { u, head, text, ground, tone } of posters) {
+      box([1.02, 1.86, 0.08], gold, u, 0.98, front + 0.1);
+      const at = local(u, 1.91, front + 0.16);
+      const poster = new Sign(
+        shared,
+        0.9,
+        1.74,
+        ({ context, width, height, write }) => {
+          context.fillStyle = ground;
+          context.fillRect(0, 0, width, height);
+          context.fillStyle = tone;
+          if (u < 0) {
+            for (let i = 0; i < 3; i++) {
+              context.beginPath();
+              context.roundRect(0.16 + i * 0.12, 0.72 - i * 0.14, 0.36, 0.5, 0.05);
+              context.globalAlpha = 0.35 + i * 0.32;
+              context.fill();
+            }
+            context.globalAlpha = 1;
+          } else {
+            // A door that is open a little.
+            context.fillRect(0.26, 0.42, 0.38, 0.82);
+            context.fillStyle = ground;
+            context.beginPath();
+            context.moveTo(0.26, 0.42);
+            context.lineTo(0.52, 0.52);
+            context.lineTo(0.52, 1.34);
+            context.lineTo(0.26, 1.24);
+            context.fill();
+          }
+          context.textAlign = "center";
+          write(head, width / 2, 0.1, 0.115, { bold: true, color: tone, wide: 3 });
+          write(text, width / 2, 1.36, 0.1, { color: "#f3ead6", wide: 0.8, bold: true });
+        },
+        { clear: false, density: 300 },
+      ).at(at.x, at.y, at.z, yaw);
+      this.group.add(poster.mesh);
+    }
+    // Ropes beside the carpet.
+    for (const side of [-1, 1]) {
+      const stands = [front + 0.9, front + 2.15, front + 3.35];
+      for (const v of stands) {
+        add(new CylinderGeometry(0.03, 0.03, 0.92, 12), brass, side * 1.55, 0.58, v);
+        add(new CylinderGeometry(0.15, 0.17, 0.05, 20), brass, side * 1.55, 0.15, v);
+        add(new SphereGeometry(0.06, 14, 10), gold, side * 1.55, 1.06, v);
+      }
+      stands.slice(1).forEach((v, index) => {
+        const before = stands[index] ?? v;
+        const half = (v - before) / 2;
+        const rope = new TorusGeometry(half, 0.028, 8, 20, Math.PI)
+          .rotateX(Math.PI)
+          .scale(1, 0.42, 1)
+          .rotateY(Math.PI / 2);
+        add(rope, red, side * 1.55, 0.98, (v + before) / 2);
+      });
+    }
+  }
+
   /** The cloth in folds, from the middle to wherever it is now. */
   private hang() {
     const half = (WIDE - 3) / 2;
@@ -275,10 +573,17 @@ export class Room implements Place {
       for (let i = 0; i <= FOLDS; i++) {
         const t = i / FOLDS;
         const u = side * (inner + (half + 0.1 - inner) * t);
-        const fold = Math.sin(t * FOLDS * 0.9 + which) * (0.06 + this.open * 0.1);
+        const fold = Math.sin(t * 26 * 0.9 + which) * (0.06 + this.open * 0.1);
         const wind = Math.sin(this.time * 1.4 + t * 3) * 0.05 * (1 - t);
-        at.setXYZ(i * 2, u, TALL - 0.5, fold);
-        at.setXYZ(i * 2 + 1, u + side * this.open * 0.12 * (1 - t), 0.02, fold * 1.3 + wind);
+        const pulled = side * this.open * 0.12 * (1 - t);
+        ROWS.forEach(({ down }, row) => {
+          at.setXYZ(
+            i * ROWS.length + row,
+            u + pulled * down,
+            (TALL - 0.5) * (1 - down) + 0.02,
+            fold * (1 + 0.3 * down) + wind * down,
+          );
+        });
       }
       at.needsUpdate = true;
       curtain.geometry.computeVertexNormals();
@@ -288,6 +593,14 @@ export class Room implements Place {
   update(delta: number, near: boolean) {
     if (!near) return;
     this.time += delta;
+    if (this.star) this.star.rotation.y = this.yaw + Math.sin(this.time * 0.8) * 0.5;
+    if (this.bulbs) {
+      for (let i = 0; i < this.bulbs.count; i++) {
+        const on = (i + Math.floor(this.time * 5)) % 3 ? 0.5 : 1.35;
+        this.bulbs.setColorAt(i, bulb.setRGB(1, 0.72, 0.36).multiplyScalar(on));
+      }
+      if (this.bulbs.instanceColor) this.bulbs.instanceColor.needsUpdate = true;
+    }
     const { host } = this;
     const { walker } = host;
     const { x, z } = spots.room;

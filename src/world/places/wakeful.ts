@@ -2,15 +2,33 @@ import { CylinderGeometry, Group, Mesh, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildings } from "@/scene/buildings";
 import { Shop } from "@/scene/shop";
-import { System, services } from "@/scene/system";
+import { BUYERS, type Health, ROOM, type Service, type State, System, services, WORKERS } from "@/scene/system";
 import { createBody } from "../agents";
-import { createGlow, Kit, type Materials, Sign } from "../kit";
+import { createGlow, Kit, type Materials, type Pen, Sign } from "../kit";
 import type { Glow, Lamps } from "../lamps";
 import { spots } from "../land";
 import type { Host, Place, Thing } from "../thing";
 import type { Solid } from "../walker";
 
 const SCALE = 2.2;
+
+const tones: Record<State, string> = { well: "#8fe8bd", strained: "#ffc266", failing: "#ff8a7a" };
+
+/** What every machine is there for, and how it is at the moment. */
+const parts: Record<Service, { name: string; tell: (health: Health) => string }> = {
+  edge: { name: "Edge", tell: () => `${BUYERS} buyers a second come in` },
+  balancer: { name: "Load balancer", tell: () => "gives everybody a free server" },
+  web: { name: "Web", tell: () => "five copies of the shop" },
+  catalog: { name: "Catalog", tell: () => "knows what is on tonight" },
+  cache: { name: "Cache", tell: () => "answers from memory" },
+  database: { name: "Database", tell: () => "keeps seats and orders" },
+  checkout: { name: "Checkout", tell: ({ busy }) => `${Math.round(busy * WORKERS)} of ${WORKERS} workers busy` },
+  queue: { name: "Queue", tell: () => "holds whatever can wait" },
+  worker: { name: "Worker", tell: () => "sends the tickets" },
+  payments: { name: "Payments", tell: ({ payment }) => `${payment.toFixed(1)} seconds for each payment` },
+};
+/** The board remembers this many looks at the shop, four of them each second. */
+const MEMORY = 240;
 
 const knobShape = () =>
   mergeGeometries([new CylinderGeometry(0.02, 0.02, 0.3, 8), new SphereGeometry(0.07, 14, 10).translate(0, 0.17, 0)]);
@@ -30,6 +48,8 @@ export class Wakeful implements Place {
   private readonly board: Sign;
   private broken = false;
   private next = 0;
+  private readonly names: { sign: Sign; tell: (health: Health) => string; said: string }[];
+  private readonly line: number[] = [];
   private told = false;
 
   constructor(host: Host, materials: Materials, lamps: Lamps) {
@@ -61,43 +81,58 @@ export class Wakeful implements Place {
     const kit = new Kit();
     const { iron } = materials;
     const stand = { x: x - 25.2, z: z - 7.2 };
-    this.board = new Sign(
-      host.shared,
-      6,
-      3,
-      ({ context, width, height, write }) => {
-        const { sold, waiting, wait } = this.system.health;
-        const bad = this.system.slow || waiting > 40;
-        context.fillStyle = "#07090c";
-        context.fillRect(0, 0, width, height);
-        context.fillStyle = bad ? "#ff4a36" : "#59d99a";
-        context.fillRect(0, 0, 0.07, height);
-        write("Wakeful", 0.36, 0.2, 0.42, { bold: true });
-        write(bad ? "Checkout is in trouble" : "Every service is well", 0.36, 0.74, 0.21, {
-          color: bad ? "#ff9184" : "#9fe9c5",
-        });
-        const rows = [
-          ["Tickets sold", `${Math.round(sold * 100)}%`],
-          ["People in line", `${Math.round(waiting)}`],
-          ["Wait for a ticket", `${wait.toFixed(1)} s`],
-        ] as const;
-        rows.forEach(([name, value], index) => {
-          const x = 0.36 + index * 1.95;
-          write(value, x, 1.35, 0.52, { bold: true, color: bad ? "#ffd9d4" : "#ffffff" });
-          write(name, x, 2.05, 0.19, { color: "#9aa3b2" });
-        });
-        write("No outage here is scripted. It comes out when more goes in than fits.", 0.36, 2.48, 0.155, {
-          color: "#7d8696",
-        });
-      },
-      { clear: false, density: 150 },
-    );
+    const [wide, high] = [7.4, 4.1];
+    this.board = new Sign(host.shared, wide, high, (pen) => this.draw(pen), { clear: false, density: 190 });
     const facing = Math.atan2(-1, 0.42);
-    this.board.at(stand.x, y + 2.15, stand.z, facing);
     const [c, s] = [Math.cos(facing), -Math.sin(facing)];
+    this.board.at(stand.x, y + 2.75, stand.z, facing);
+    kit.box(
+      [wide + 0.18, high + 0.18, 0.16],
+      iron,
+      stand.x - Math.sin(facing) * 0.1,
+      y + 0.61,
+      stand.z - Math.cos(facing) * 0.1,
+      facing,
+      0.06,
+    );
     for (const side of [-1, 1])
-      kit.box([0.14, 3.7, 0.14], iron, stand.x + c * side * 3.08, y - 0.1, stand.z + s * side * 3.08, facing);
-    kit.solids.push({ x: stand.x, z: stand.z, wide: 3.15, deep: 0.12, yaw: facing, bottom: y, top: y + 3.7 });
+      kit.box(
+        [0.9, 0.7, 0.7],
+        materials.dark,
+        stand.x + c * side * 2.5,
+        y - 0.06,
+        stand.z + s * side * 2.5,
+        facing,
+        0.06,
+      );
+    kit.solids.push({ x: stand.x, z: stand.z, wide: wide / 2 + 0.1, deep: 0.2, yaw: facing, bottom: y, top: y + 4.9 });
+    this.names = services.map((service) => {
+      const { at, size } = buildings[service];
+      const { name, tell } = parts[service];
+      const sign = new Sign(
+        host.shared,
+        5,
+        1.12,
+        ({ context, width, write }) => {
+          const { health } = this.system;
+          const said = tell(health);
+          context.textAlign = "center";
+          // A plate that is as wide as what is written on it.
+          const wide = Math.max(name.length * 0.27, said.length * 0.148) + 0.5;
+          context.fillStyle = "rgba(6, 9, 14, 0.86)";
+          context.beginPath();
+          context.roundRect((width - wide) / 2, 0, wide, 1.1, 0.12);
+          context.fill();
+          write(name, width / 2, 0.1, 0.42, { bold: true });
+          write(said, width / 2, 0.64, 0.27, { bold: true, color: tones[health.states[service]], wide: 9 });
+        },
+        { density: 170 },
+      );
+      const top = size[1] + (service === "payments" ? 1.85 : service === "cache" ? 0.75 : 0.85);
+      sign.at(x + at[0] * SCALE, y + top * SCALE, z + at[1] * SCALE);
+      this.group.add(sign.mesh);
+      return { sign, tell, said: "" };
+    });
     this.group.add(this.board.mesh);
 
     // The lever is at the building that everybody else waits for.
@@ -137,6 +172,78 @@ export class Wakeful implements Place {
     ];
   }
 
+  private draw({ context, width, height, write }: Pen) {
+    const { sold, waiting, wait, states } = this.system.health;
+    const bad = this.system.slow || waiting > 40;
+    const quiet = "#93a0b3";
+    const left = 0.4;
+    context.fillStyle = "#06090e";
+    context.fillRect(0, 0, width, height);
+    write("Wakeful", left, 0.24, 0.46, { bold: true });
+    write("Break production. Learn why it broke.", left, 0.82, 0.2, { color: "#c4d0e0" });
+    context.textAlign = "right";
+    write(bad ? "Checkout is in trouble" : "Every service is well", width - left, 0.36, 0.22, {
+      bold: true,
+      color: bad ? tones.failing : tones.well,
+    });
+    context.textAlign = "left";
+    // A lamp for each service.
+    services.forEach((service, index) => {
+      context.fillStyle = { well: "#46c98a", strained: "#ffad33", failing: "#ff4a36" }[states[service]];
+      context.beginPath();
+      context.roundRect(width - left - (services.length - index) * 0.2 + 0.05, 0.84, 0.15, 0.15, 0.04);
+      context.fill();
+    });
+    const rows = [
+      ["Tickets sold", `${Math.round(sold * 100)}%`, sold < 0.9],
+      ["People in line", `${Math.round(waiting)}`, waiting > 40],
+      ["Wait for a ticket", `${wait.toFixed(1)} s`, wait > 4],
+    ] as const;
+    rows.forEach(([name, value, wrong], index) => {
+      const x = left + index * 2.3;
+      write(value, x, 1.22, 0.54, { bold: true, color: wrong ? tones.failing : "#ffffff" });
+      write(name, x, 1.86, 0.19, { color: quiet });
+    });
+    // The line in front of the checkout, over the last minute.
+    const [top, bottom] = [2.36, height - 0.56];
+    const right = width - left;
+    context.strokeStyle = "#1a2432";
+    context.lineWidth = 0.012;
+    for (let i = 0; i <= 3; i++) {
+      const y = top + ((bottom - top) * i) / 3;
+      context.beginPath();
+      context.moveTo(left, y);
+      context.lineTo(right, y);
+      context.stroke();
+    }
+    const color = bad ? "#ff6a55" : "#46c98a";
+    const place = (index: number, value: number) =>
+      [
+        right - ((this.line.length - 1 - index) / (MEMORY - 1)) * (right - left),
+        bottom - Math.min(1, value / ROOM) * (bottom - top) - 0.02,
+      ] as const;
+    if (this.line.length > 1) {
+      context.beginPath();
+      this.line.forEach((value, index) => {
+        context.lineTo(...place(index, value));
+      });
+      context.strokeStyle = color;
+      context.lineWidth = 0.035;
+      context.stroke();
+      context.lineTo(right, bottom);
+      context.lineTo(place(0, 0)[0], bottom);
+      context.closePath();
+      context.globalAlpha = 0.2;
+      context.fillStyle = color;
+      context.fill();
+      context.globalAlpha = 1;
+    }
+    write("People in line, last minute", left, bottom + 0.1, 0.17, { color: quiet });
+    context.textAlign = "right";
+    write("No outage here is scripted", right, bottom + 0.1, 0.17, { color: quiet });
+    context.textAlign = "left";
+  }
+
   break() {
     if (this.system.slow) return;
     this.system.slow = this.broken = true;
@@ -174,11 +281,27 @@ export class Wakeful implements Place {
       this.broken = false;
       this.host.say("The lamps are back. It fell over, and it got up again.");
     }
+    this.next -= delta;
+    const due = this.next <= 0;
+    if (due) {
+      this.next = 0.25;
+      this.line.push(health.waiting);
+      if (this.line.length > MEMORY) this.line.shift();
+    }
     if (!near) return;
     this.shop.update(delta, health);
-    this.next -= delta;
-    if (this.next > 0) return;
-    this.next = 0.25;
+    const { walker } = this.host;
+    for (const { sign } of this.names) {
+      const { position, rotation } = sign.mesh;
+      rotation.y = Math.atan2(walker.x - position.x, walker.z - position.z);
+    }
+    if (!due) return;
     this.board.write();
+    for (const part of this.names) {
+      const said = part.tell(health);
+      if (said === part.said) continue;
+      part.said = said;
+      part.sign.write();
+    }
   }
 }
