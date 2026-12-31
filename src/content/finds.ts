@@ -70,7 +70,7 @@ export const finds = [
     id: "stone",
     name: "The changed block",
     hint: "Below the cabin. One of the nine blocks was changed, and its hash gives it away.",
-    told: "It said that I had never written a smart contract. I have, in Solidity.",
+    told: "One word was changed: it said Bitcoin, and my faucet is on Solana.",
   },
 ] as const;
 export type FindId = (typeof finds)[number]["id"];

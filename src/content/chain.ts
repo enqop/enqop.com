@@ -70,5 +70,8 @@ export type AreaId = (typeof areas)[number]["id"];
 /** What the blocks say. Each of them also holds the hash of the one before it. */
 export const record: readonly string[] = areas.map(({ text }) => text);
 
-/** Somebody changed this block, and hoped that nobody would check the hash. */
-export const forged = { index: 3, text: "Has never written a smart contract." } as const;
+/** Somebody changed one word in this block, and hoped that nobody would check the hash. Only the faucet is wrong in it. */
+export const forged = {
+  index: 3,
+  text: "Smart contracts in Solidity, NFTs, blockchain games and a Bitcoin faucet.",
+} as const;

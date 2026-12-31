@@ -162,7 +162,7 @@ export class Stones implements Place {
     host.sound?.mend();
     host.note("chain", "You found the one block that somebody had changed, by its hash.");
     host.say(
-      "That one had been changed. The next block still held the old hash, so it couldn’t be hidden. The record is whole again, and the bridge is coming up.",
+      "One word in it had been changed: the faucet is on Solana, not on Bitcoin. The next block still held the old hash, so it couldn’t be hidden. The record is whole again, and the bridge is coming up.",
     );
   }
 
