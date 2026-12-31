@@ -3,6 +3,7 @@
   "description": "The portfolio of Enrique Jose Ortega, senior software engineer. Built with React and Livery.",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && vite build --ssr src/prerender.tsx --outDir dist/server && bun scripts/prerender.ts",

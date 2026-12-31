@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "enqop-com",
+  "compatibility_date": "2026-12-30",
+  // The page is static, so there is no server code: only the files of the build.
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "enqop.com", "custom_domain": true }]
+}

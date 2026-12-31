@@ -91,3 +91,9 @@ When a project becomes public, swap its badge for a `Repository` on its page.
 
 To get another Livery component, or a newer one, run `npx shadcn@latest add enqop/livery/<name>`. Add `--diff` to see
 what would change.
+
+## Putting it online
+
+Cloudflare Workers serves the files of the build, and `wrangler.jsonc` says how. Connect the repository in Cloudflare with
+`bun run build` as the build command and `npx wrangler deploy` as the deploy command. After that, every push to `main`
+goes to https://enqop.com.
