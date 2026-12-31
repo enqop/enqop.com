@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Enrique Jose Ortega</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Enrique Jose Ortega is a senior software engineer who works on AI agents, security and blockchain, and builds the products around them." />
+    <meta property="og:title" content="Enrique Jose Ortega, senior software engineer" />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="./icon.png" type="image/png" />
+    <script>
+      // Before anything is drawn, so that nobody sees the wrong half of the day.
+      try {
+        const mode = localStorage.getItem("enqop:mode");
+        if (mode === "light") {
+          document.documentElement.dataset.mode = mode;
+          document.querySelector('meta[name="color-scheme"]').content = mode;
+        }
+      } catch {}
+    </script>
+  </head>
+  <body data-theme="onyx">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

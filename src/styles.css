@@ -1,0 +1,382 @@
+@import "tailwindcss";
+@import "./components/styles/index.css";
+@import "./components/styles/themes/onyx.css";
+@import "./components/styles/themes/dusk.css";
+@import "./components/styles/themes/folio.css";
+@import "./components/styles/themes/enamel.css";
+
+/* The valley is the whole window, from the first moment to the last. */
+.valley {
+  position: relative;
+  height: 100svh;
+  overflow: clip;
+  outline: none;
+  background: var(--background);
+}
+
+.valley-picture,
+.valley-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Here before the valley is, and in its place where there is no 3D. */
+.valley-picture {
+  object-fit: cover;
+}
+
+.valley-canvas {
+  display: block;
+  opacity: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: opacity 900ms;
+
+  [data-presence="here"] > & {
+    opacity: 1;
+  }
+}
+
+.valley-start {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 1.25rem clamp(1.25rem, 4vw, 4.5rem) clamp(1rem, 4svh, 3rem);
+  overflow-y: auto;
+  background: linear-gradient(to top right, color-mix(in oklab, var(--background) 94%, transparent), transparent 62%);
+
+  & > :first-child {
+    margin-top: auto;
+  }
+}
+
+.valley-title {
+  font-size: clamp(2.375rem, 5.2vw, 5.5rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+/* Words without a box around them. They are light on a dark halo, by day too, because the valley is never one colour. */
+.valley-words,
+.valley-caption {
+  color: var(--foreground);
+  color-scheme: dark;
+  text-shadow:
+    0 0 0.2em var(--background),
+    0 0 0.7em var(--background),
+    0 0 1.6em var(--background);
+}
+
+.valley-top {
+  position: absolute;
+  inset: max(0.875rem, env(safe-area-inset-top)) clamp(0.875rem, 2vw, 1.75rem) auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  pointer-events: none;
+
+  /* So that a bright sky doesn't take the words away. */
+  &::before {
+    position: absolute;
+    inset: -2rem -4rem -2.5rem;
+    z-index: -1;
+    color-scheme: dark;
+    background: linear-gradient(color-mix(in oklab, var(--background) 60%, transparent), transparent);
+    content: "";
+  }
+
+  & button {
+    pointer-events: auto;
+  }
+}
+
+.valley-bottom {
+  position: absolute;
+  inset: auto 0 clamp(1.5rem, 6svh, 4rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding-inline: 1.25rem;
+  text-align: center;
+  pointer-events: none;
+
+  & button {
+    pointer-events: auto;
+  }
+}
+
+.valley-caption {
+  max-width: 46ch;
+  text-wrap: balance;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.valley-hints {
+  animation: appear 1600ms 2.4s backwards;
+}
+
+.valley-change {
+  position: absolute;
+  bottom: clamp(1.5rem, 6svh, 4rem);
+  left: clamp(0.875rem, 2vw, 1.75rem);
+  animation: appear 300ms;
+  pointer-events: none;
+}
+
+.valley-find {
+  position: absolute;
+  top: 5rem;
+  left: clamp(0.875rem, 2vw, 1.75rem);
+  width: min(20rem, calc(100% - 1.75rem));
+  padding: 0.875rem 1rem;
+  animation: arrive 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.only-fingers {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .only-keys {
+    display: none;
+  }
+
+  .only-fingers {
+    display: block;
+  }
+
+  /* Above the button for jumping. */
+  .valley-bottom {
+    bottom: calc(clamp(1.5rem, 6svh, 4rem) + 5rem);
+  }
+
+  .valley-change {
+    top: 5rem;
+    bottom: auto;
+  }
+}
+
+.valley-thumb {
+  position: absolute;
+  top: -3rem;
+  left: -3rem;
+  display: grid;
+  width: 6rem;
+  height: 6rem;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--foreground) 45%, transparent);
+  border-radius: 50%;
+  corner-shape: round;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  & > span {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    corner-shape: round;
+    background: color-mix(in oklab, var(--foreground) 55%, transparent);
+  }
+}
+
+.valley-jump {
+  position: absolute;
+  right: max(1.25rem, env(safe-area-inset-right));
+  bottom: clamp(1.5rem, 6svh, 4rem);
+
+  & > button {
+    width: 4rem;
+    height: 4rem;
+    border-radius: 50%;
+    corner-shape: round;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* A page lies beside what it is about, so both can be seen. */
+.valley-panel {
+  position: absolute;
+  z-index: 1;
+  top: 4.5rem;
+  right: clamp(0.875rem, 2vw, 1.75rem);
+  bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  width: min(29rem, calc(100% - 2rem));
+  animation: arrive 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* It has the focus so that a screen reader begins here. There is nothing to press. */
+.valley-panel h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The valley from above, drawn with the lines of its heights. */
+.valley-map {
+  position: relative;
+  margin-inline: -0.5rem;
+
+  & > svg {
+    display: block;
+    width: 100%;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  & > ul > li {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 0;
+
+    & > button {
+      flex-shrink: 0;
+      translate: 0 -50%;
+    }
+
+    & > span {
+      margin-top: -0.75rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+      pointer-events: none;
+      text-shadow:
+        0 0 0.25em var(--popover, var(--card)),
+        0 0 0.5em var(--popover, var(--card)),
+        0 0 0.75em var(--popover, var(--card));
+    }
+
+    &.valley-pin-above > span {
+      order: -1;
+      margin-top: -2.05rem;
+      margin-bottom: 1.1rem;
+    }
+
+    &[data-lit] > button {
+      background: var(--foreground);
+      color: var(--background);
+      scale: 1.12;
+    }
+  }
+}
+
+.valley-map-shore {
+  stroke: color-mix(in oklab, var(--foreground) 55%, transparent);
+  stroke-width: 1.4;
+}
+
+.valley-map-line {
+  stroke: color-mix(in oklab, var(--foreground) 15%, transparent);
+  stroke-width: 0.8;
+}
+
+.valley-map-road {
+  stroke: color-mix(in oklab, var(--foreground) 32%, transparent);
+  stroke-dasharray: 0.1 4;
+  stroke-width: 1.8;
+}
+
+.valley-map-self {
+  fill: var(--signal);
+}
+
+.valley-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 72rem) {
+  .valley-panel-wide {
+    width: 40rem;
+  }
+
+  .valley:has(.valley-panel-wide) .valley-bottom-busy {
+    right: calc(40rem + 2vw);
+  }
+}
+
+/* What is said goes beside the page. */
+.valley-bottom-busy {
+  right: calc(29rem + 2vw);
+}
+
+@media (max-width: 52rem) {
+  .valley-panel {
+    inset: auto 0.5rem 0.5rem;
+    width: auto;
+    height: auto;
+    max-height: 66svh;
+  }
+
+  .valley-bottom-busy {
+    display: none;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+/* Every page below the picture, but only where no script opens them. */
+.valley-plain {
+  display: none;
+}
+
+@media (scripting: none) {
+  .needs-script {
+    display: none;
+  }
+
+  .valley-plain {
+    display: grid;
+    gap: 6rem;
+    max-width: 44rem;
+    margin-inline: auto;
+    padding: 6rem 1.25rem;
+
+    & button {
+      display: none;
+    }
+  }
+}
+
+/* Text to read, a little larger than on a control. */
+.prose {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
