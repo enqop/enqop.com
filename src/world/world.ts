@@ -27,6 +27,7 @@ import { createMaterials } from "./kit";
 import { Lamps } from "./lamps";
 import { Land, SHAFT, smooth, spots, WATER } from "./land";
 import { Lens } from "./lens";
+import { createPace } from "./pace";
 import { People } from "./people";
 import { Antipode } from "./places/antipode";
 import { Arcade } from "./places/arcade";
@@ -50,7 +51,7 @@ import { Pier } from "./places/zooid";
 import { type Season, seasonOf } from "./seasons";
 import { type Mix, Sound, type Surface } from "./sound";
 import { Story } from "./story";
-import type { Host, Thing } from "./thing";
+import type { Host, Place, Thing } from "./thing";
 import { Titles } from "./titles";
 import { Valley } from "./valley";
 import { Vesper } from "./vesper";
@@ -101,6 +102,9 @@ export interface WorldSetup {
 /** Milliseconds between two pictures while nobody walks. A little less than two frames of a usual screen. */
 const REST = 28;
 const CROWD = 380;
+/** Pieces that the valley is built in, and how much of the waiting they are. */
+const PIECES = 28;
+const BUILT = 0.45;
 /** Where the camera is before anybody has come in. */
 const WATCH = { eye: new Vector3(1.5, 15.72, 136.9), look: new Vector3(3.4, 15.9, 120) };
 /** The same for a tall window, which is narrow: farther away, with the face to the left of the lake. */
@@ -130,8 +134,8 @@ const places: readonly { id: CardId; x: number; z: number; near: number }[] = [
 
 /** The valley, and everything that goes on in it. */
 export class World {
-  readonly walker: Walker;
-  readonly controls: Controls;
+  walker!: Walker;
+  controls!: Controls;
   readonly story = new Story();
   onView: ((view: View) => void) | undefined;
   /** A page opens, or the one that is open is too far away now. */
@@ -141,42 +145,44 @@ export class World {
   onLight: ((light: boolean) => void) | undefined;
   /** The buttons for places and settings have a key, too. */
   onKey: ((code: string) => void) | undefined;
-  readonly factory: Factory;
-  readonly wakeful: Wakeful;
+  factory!: Factory;
+  wakeful!: Wakeful;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(58, 1, 0.12, 1300);
   private readonly shared = createAir();
-  private readonly land = new Land();
+  private land!: Land;
   private readonly lens: Lens;
-  private readonly valley: Valley;
-  private readonly lamps: Lamps;
-  private readonly figure: Figure;
-  private readonly follow: Follow;
-  private readonly keepers: Keepers;
-  private readonly crew: Crew;
-  private readonly livery: Livery;
-  private readonly dot: Dot;
-  private readonly guide: Vesper;
-  private readonly glitches: Glitches;
-  private readonly pier: Pier;
-  private readonly titles: Titles;
+  private valley!: Valley;
+  private lamps!: Lamps;
+  private figure!: Figure;
+  private follow!: Follow;
+  private keepers!: Keepers;
+  private crew!: Crew;
+  private livery!: Livery;
+  private dot!: Dot;
+  private guide!: Vesper;
+  private glitches!: Glitches;
+  private pier!: Pier;
+  private titles!: Titles;
   private readonly inView = new Matrix3();
-  private readonly crowd: People;
-  private readonly antipode: Antipode;
-  private readonly meadow: Meadow;
-  private readonly stones: Stones;
-  private readonly places;
-  private readonly things: Thing[];
-  private readonly solids: Solid[];
+  private crowd!: People;
+  private antipode!: Antipode;
+  private meadow!: Meadow;
+  private places: readonly { place: Place; x: number; z: number; radius: number }[] = [];
+  private things!: Thing[];
+  private readonly solids: Solid[] = [];
   private readonly palette: Palette;
   private readonly coats: readonly Coat[];
   private readonly calm: boolean;
+  private readonly canvas: HTMLCanvasElement;
   private readonly stop = new AbortController();
   private sound: Sound | undefined;
   private silent = false;
   walking = false;
   private flight: { eye: Vector3; look: Vector3; time: number; long: number; high: number } | undefined;
-  private view: View;
+  private view!: View;
+  private readonly theme: string | undefined;
+  private readonly gentle: boolean;
   private frame = 0;
   private before = 0;
   private near: Thing | undefined;
@@ -195,7 +201,7 @@ export class World {
   private morning = 1;
   private season: Season = seasonOf("onyx");
   private readonly warm = new Color();
-  private readonly falls: Falls;
+  private falls!: Falls;
   private photo: WebGLRenderTarget | undefined;
   private rising = false;
   private quiet = 0;
@@ -216,20 +222,42 @@ export class World {
   /** Called once the valley can be seen. */
   onReady: (() => void) | undefined;
 
+  /** Only what is quick. The rest is made in `build`, piece by piece. */
   constructor({ canvas, calm, coats, gentle = false, light = false, theme }: WorldSetup) {
     this.calm = calm;
     this.noon = light;
     this.day = light ? 1 : 0;
     this.coats = coats;
-    const { shared, land, scene, camera, story } = this;
-    this.lens = new Lens(canvas, scene, camera, gentle);
+    this.theme = theme;
+    this.gentle = gentle;
+    this.canvas = canvas;
+    this.lens = new Lens(canvas, this.scene, this.camera, gentle);
     Valley.prepare(this.lens.renderer);
     this.palette = readPalette(document.body);
+  }
+
+  /**
+   * Makes the valley, and gets the graphics card ready for it. That is a lot of work, so the browser has a turn between
+   * the pieces, and the page can be used all the time. `report` hears how much is done, from 0 to 1.
+   */
+  async build(report: (share: number) => void) {
+    const { shared, scene, camera, story, calm, coats, canvas, gentle } = this;
+    const pace = createPace(this.stop.signal);
+    let made = 0;
+    const next = async () => {
+      made += 1;
+      report(Math.min(1, made / PIECES) * BUILT);
+      await pace();
+    };
+    this.land = new Land();
+    const { land } = this;
+    await next();
     this.valley = new Valley(shared, land);
+    await next();
     this.lamps = new Lamps(shared, land);
     const materials = createMaterials(shared);
+    await next();
 
-    this.solids = [];
     const ground: Ground = {
       height: (x, z) =>
         this.factory.below || this.walker.y < -12 || Math.hypot(x, z) < SHAFT ? -200 : land.height(x, z),
@@ -271,48 +299,45 @@ export class World {
       },
       note: (key, sentence) => story.note(key, sentence),
     };
-    const cabin = new Cabin(host, materials, coats, (coat) => this.wear(coat));
-    this.wakeful = new Wakeful(host, materials, this.lamps);
-    this.antipode = new Antipode(host, materials);
+    // One after the other. Each of them is a small world.
+    const places: { place: Place; x: number; z: number; radius: number }[] = [];
+    const put = async <Kind extends Place>(place: Kind, at: { x: number; z: number; radius: number }) => {
+      places.push({ place, x: at.x, z: at.z, radius: at.radius });
+      await next();
+      return place;
+    };
+    await put(new Cabin(host, materials, coats, (coat) => this.wear(coat)), spots.cabin);
+    this.wakeful = await put(new Wakeful(host, materials, this.lamps), spots.wakeful);
+    this.antipode = await put(new Antipode(host, materials), spots.antipode);
     this.antipode.prepare(this.lens.renderer, gentle ? 1024 : 2048);
-    this.pier = new Pier(host, materials);
-    const misbelief = new Misbelief(host, materials);
-    const feint = new Feint(host, materials);
-    const vulnt = new Vulnt(host, materials);
-    this.stones = new Stones(host, materials);
-    this.meadow = new Meadow(host, materials);
-    this.livery = new Livery(host, materials);
-    this.dot = new Dot(host, story.found.has("dot"), materials);
-    this.factory = new Factory(host, story, materials);
+    await next();
+    this.pier = await put(new Pier(host, materials), { x: 26, z: 50, radius: 30 });
+    await put(new Misbelief(host, materials), spots.misbelief);
+    await put(new Feint(host, materials), spots.feint);
+    await put(new Vulnt(host, materials), spots.vulnt);
+    await put(new Stones(host, materials), { x: -8, z: 85, radius: 20 });
+    this.meadow = await put(new Meadow(host, materials), spots.meadow);
+    this.factory = await put(new Factory(host, story, materials), spots.island);
     this.factory.onStage = (stage) => this.follows(stage);
-    this.places = [
-      { place: cabin, ...spots.cabin },
-      { place: this.wakeful, ...spots.wakeful },
-      { place: this.antipode, ...spots.antipode },
-      { place: this.pier, x: 26, z: 50, radius: 30 },
-      { place: misbelief, ...spots.misbelief },
-      { place: feint, ...spots.feint },
-      { place: vulnt, ...spots.vulnt },
-      { place: this.stones, x: -8, z: 85, radius: 20 },
-      { place: this.meadow, ...spots.meadow },
-      { place: this.factory, ...spots.island },
-      { place: this.livery, ...spots.livery },
-      { place: this.dot, ...spots.dot },
-      { place: new Arcade(host, materials), ...spots.arcade },
-      { place: new Yard(host, story.found.has("balloons"), materials), ...spots.yard },
-      { place: new GeoScan(host, materials), ...spots.geoscan },
-      { place: new Downside(host, materials), ...spots.downside },
-      { place: new Room(host, story.found.has("room"), materials), ...spots.room },
-      { place: new Bench(host, story.found.has("bench"), materials), ...BENCH, radius: 5 },
-      { place: new Lap(host, materials), x: 0, z: 0, radius: 200 },
-    ];
+    this.livery = await put(new Livery(host, materials), spots.livery);
+    this.dot = await put(new Dot(host, story.found.has("dot"), materials), spots.dot);
+    await put(new Arcade(host, materials), spots.arcade);
+    await put(new Yard(host, story.found.has("balloons"), materials), spots.yard);
+    await put(new GeoScan(host, materials), spots.geoscan);
+    await put(new Downside(host, materials), spots.downside);
+    await put(new Room(host, story.found.has("room"), materials), spots.room);
+    await put(new Bench(host, story.found.has("bench"), materials), { ...BENCH, radius: 5 });
+    await put(new Lap(host, materials), { x: 0, z: 0, radius: 200 });
+    this.places = places;
     for (const { place } of this.places) {
       this.solids.push(...place.solids);
       scene.add(place.group);
-      if ("glows" in place) this.lamps.glows.push(...place.glows);
+      this.lamps.glows.push(...(place.glows ?? []));
     }
     this.solids.push(...this.valley.solids, ...this.lamps.solids);
     this.lamps.finish();
+
+    await next();
 
     this.keepers = new Keepers(shared, land);
     this.keepers.onSpeak = (line) => story.say(line);
@@ -328,7 +353,9 @@ export class World {
     };
     this.falls = new Falls(shared);
     scene.add(this.falls.points);
+    await next();
     this.crowd = this.gather();
+    await next();
     this.figure = new Figure(shared);
     this.follow = new Follow(camera);
     this.follow.calm = calm;
@@ -375,8 +402,10 @@ export class World {
     if (story.approved) this.dawn = 1;
     camera.position.copy(WATCH.eye);
     camera.lookAt(WATCH.look);
-    this.dress(theme);
+    this.dress(this.theme);
     this.view = this.see();
+    await next();
+    await this.lens.prepare(scene, camera, pace, (share) => report(BUILT + share * (1 - BUILT)));
   }
 
   /** What they wore the last time is there from the first picture on. */
@@ -697,7 +726,7 @@ export class World {
     cancelAnimationFrame(this.frame);
     if (!on) {
       this.sound?.pause();
-      this.controls.stop();
+      this.controls?.stop();
       return;
     }
     if (this.walking) this.sound?.resume();
@@ -1021,10 +1050,7 @@ export class World {
     const { x: width, y: height } = this.lens.size;
     camera.setViewOffset(width, height, -now.x * width, -now.y * height, width, height);
     this.lens.draw(passed);
-    // The first pictures may still wait for a program or two.
-    if (++this.drawn !== 3) return;
-    this.lens.prepare(this.scene, camera);
-    this.onReady?.();
+    if (++this.drawn === 2) this.onReady?.();
   }
 
   /** Everything as on the first night. */
@@ -1046,8 +1072,9 @@ export class World {
       material?.map?.dispose();
       material?.dispose();
     });
-    this.titles.dispose();
-    this.antipode.planet.dispose();
+    // It may be gone before it was finished.
+    this.titles?.dispose();
+    this.antipode?.planet.dispose();
     this.photo?.dispose();
     this.lens.dispose();
   }

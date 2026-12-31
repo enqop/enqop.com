@@ -1,8 +1,12 @@
 import {
   ACESFilmicToneMapping,
   HalfFloatType,
+  type Light,
+  type Mesh,
+  type Object3D,
   type PerspectiveCamera,
   type Scene,
+  type Texture,
   Vector2,
   WebGLRenderer,
   WebGLRenderTarget,
@@ -13,6 +17,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { noise } from "./air";
+import type { Pace } from "./pace";
 
 /** From the best picture to the quickest: pixels for each point, lights that bleed, smooth edges, share of the grass. */
 const LEVELS = [
@@ -34,6 +39,15 @@ const EASY = 80;
 const QUICK = 1 / 50;
 /** Where everybody begins, so that no graphics card gets everything at once. */
 const FIRST = 2;
+/** The longest that the first picture waits for the graphics card, in milliseconds. */
+const PATIENT = 20_000;
+/** The same for one piece of work. */
+const STUCK = 3000;
+/** A layer that holds only what is rehearsed, and the size of the picture for that. */
+const ALONE = 31;
+const STAMP = 64;
+/** Pieces of work that the graphics card may have before it. */
+const AHEAD = 3;
 
 /** The last thing between the valley and an eye: grain, dark corners, and the mistakes in the picture. */
 const eye = {
@@ -100,9 +114,12 @@ export class Lens {
   private slow = 0;
   private quick = 0;
   private drawn = 0;
+  private readonly fences: WebGLSync[] = [];
 
   constructor(canvas: HTMLCanvasElement, scene: Scene, camera: PerspectiveCamera, gentle: boolean) {
     this.renderer = new WebGLRenderer({ canvas, powerPreference: "high-performance" });
+    // Asking for mistakes makes the browser wait for each program, so only somebody who changes one asks.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
@@ -142,11 +159,109 @@ export class Lens {
     this.onDetail?.(grass, density);
   }
 
-  /** Lets the graphics card get ready for what comes later, so that nothing stops when it comes into view. */
-  prepare(scene: Scene, camera: PerspectiveCamera) {
-    this.renderer.setRenderTarget(this.composer.renderTarget1);
-    void this.renderer.compileAsync(scene, camera);
-    this.renderer.setRenderTarget(null);
+  /**
+   * Lets the graphics card get ready before the first picture. It translates about a hundred programs, and does so in
+   * the background, as long as nobody draws with one that isn't finished: then the whole page would have to wait.
+   */
+  async prepare(scene: Scene, camera: PerspectiveCamera, pace: Pace, report: (share: number) => void) {
+    const { renderer } = this;
+    scene.updateMatrixWorld(true);
+    const parts = [...scene.children];
+    for (const [index, part] of parts.entries()) {
+      // The programs depend on what is drawn into, so it has to be the same as later.
+      renderer.setRenderTarget(this.composer.renderTarget1);
+      renderer.compile(part, camera, scene);
+      renderer.setRenderTarget(null);
+      report((index / parts.length) * 0.2);
+      await pace();
+    }
+    const textures = new Set<Texture>();
+    scene.traverse((object) => {
+      const { map } = ((object as Mesh).material ?? {}) as { map?: Texture | null };
+      if (map?.image) textures.add(map);
+    });
+    let sent = 0;
+    for (const texture of textures) {
+      renderer.initTexture(texture);
+      report(0.2 + (++sent / textures.size) * 0.2);
+      await pace();
+    }
+    const programs = (renderer.info.programs ?? []) as unknown as readonly { isReady(): boolean }[];
+    const began = performance.now();
+    for (;;) {
+      const done = programs.filter((program) => program.isReady()).length;
+      report(0.4 + (done / Math.max(1, programs.length)) * 0.2);
+      // A browser that never says so shouldn't keep anybody waiting.
+      if (done === programs.length || performance.now() - began > PATIENT) break;
+      await new Promise((go) => setTimeout(go, 30));
+      await pace();
+    }
+    await this.rehearse(scene, camera, pace, (share) => report(0.6 + share * 0.4));
+  }
+
+  /**
+   * Draws everything once, on a picture as small as a stamp. The graphics card finishes its programs and fetches the
+   * shapes only when they are used, and all of them in one frame would hold up the page.
+   */
+  private async rehearse(scene: Scene, camera: PerspectiveCamera, pace: Pace, report: (share: number) => void) {
+    const { renderer, composer } = this;
+    const { shadowMap } = renderer;
+    const groups = new Map<unknown, Object3D[]>();
+    const lights: Object3D[] = [];
+    scene.traverse((object) => {
+      if ((object as Light).isLight) lights.push(object);
+      const { material } = object as Mesh;
+      if (!material) return;
+      // Those with the same program can go together.
+      const { currentProgram } = renderer.properties.get(material) as { currentProgram?: unknown };
+      const key = currentProgram ?? material;
+      const group = groups.get(key);
+      if (group) group.push(object);
+      else groups.set(key, [object]);
+    });
+    composer.renderTarget1.samples = composer.renderTarget2.samples = this.quality.smooth;
+    composer.setPixelRatio(1);
+    composer.setSize(STAMP, STAMP);
+    const usual = camera.layers.mask;
+    for (const light of lights) light.layers.enable(ALONE);
+    shadowMap.autoUpdate = false;
+    let done = 0;
+    for (const group of groups.values()) {
+      for (const object of group) object.layers.enable(ALONE);
+      camera.layers.set(ALONE);
+      shadowMap.needsUpdate = group.some((object) => object.castShadow);
+      renderer.setRenderTarget(composer.renderTarget1);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      camera.layers.mask = usual;
+      for (const object of group) object.layers.disable(ALONE);
+      await this.finished(AHEAD);
+      report(++done / groups.size);
+      await pace();
+    }
+    for (const light of lights) light.layers.disable(ALONE);
+    shadowMap.autoUpdate = shadowMap.needsUpdate = true;
+    composer.render(0);
+    await this.finished();
+    await pace();
+  }
+
+  /** Waits, without holding up the page, until the graphics card has no more than `rest` pieces of work before it. */
+  private async finished(rest = 0) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (fence) this.fences.push(fence);
+    gl.flush();
+    const began = performance.now();
+    while (this.fences.length > rest) {
+      const [first] = this.fences;
+      if (!first) return;
+      const late = performance.now() - began > STUCK;
+      if (late || gl.getSyncParameter(first, gl.SYNC_STATUS) === gl.SIGNALED) {
+        gl.deleteSync(first);
+        this.fences.shift();
+      } else await new Promise((go) => setTimeout(go));
+    }
   }
 
   show(what: keyof typeof eye.uniforms, value: number) {

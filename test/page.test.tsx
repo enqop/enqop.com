@@ -47,6 +47,7 @@ class PretendWorld {
   wearTheme = vi.fn();
   onThumb = vi.fn();
   dispose = vi.fn();
+  build = vi.fn(async (report: (share: number) => void) => report(1));
   walking = true;
   walker = { x: 12, z: 34 };
   constructor(readonly options: { gentle: boolean; light: boolean }) {
@@ -84,7 +85,7 @@ afterEach(() => {
 async function arrive() {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
   const page = render(<App />);
-  await vi.waitFor(() => expect(made).toHaveLength(1));
+  await vi.waitFor(() => expect(made[0]?.onReady).toBeTruthy());
   const world = made[0] as PretendWorld;
   act(() => world.onReady?.());
   return { ...page, world };
@@ -113,7 +114,7 @@ describe("the valley", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
     render(<App />);
     press("Walk in");
-    await vi.waitFor(() => expect(made).toHaveLength(1));
+    await vi.waitFor(() => expect(made[0]?.onReady).toBeTruthy());
     expect(made[0]?.enter).not.toHaveBeenCalled();
     act(() => made[0]?.onReady?.());
     expect(made[0]?.enter).toHaveBeenCalledOnce();
@@ -141,7 +142,7 @@ describe("the valley", () => {
       fireEvent(canvas, new Event("webglcontextlost", { cancelable: true }));
     };
     lose();
-    await vi.waitFor(() => expect(made).toHaveLength(2));
+    await vi.waitFor(() => expect(made[1]?.onReady).toBeTruthy());
     expect(made[1]?.options.gentle).toBe(true);
     act(() => made[1]?.onReady?.());
     expect(made[1]?.enter).toHaveBeenCalledWith(true, { x: 12, z: 34 });
@@ -149,6 +150,15 @@ describe("the valley", () => {
     expect(await screen.findByText(/stopped twice/)).toBeTruthy();
     press("Try 3D again");
     await vi.waitFor(() => expect(made).toHaveLength(3));
+  });
+
+  it("shows how much is loaded, until the valley is there", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
+    render(<App />);
+    expect(screen.getByRole("progressbar", { name: "Loading the 3D scene" })).toBeTruthy();
+    await vi.waitFor(() => expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100"));
+    act(() => made[0]?.onReady?.());
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("doesn't need its letters to begin", async () => {

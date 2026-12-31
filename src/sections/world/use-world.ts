@@ -53,6 +53,8 @@ export function useWorld() {
   /** Where somebody was when it did. */
   const last = React.useRef<{ x: number; z: number }>(undefined);
   const [waiting, setWaiting] = React.useState(false);
+  /** How much of the valley is there, in percent. Nothing while it waits to be asked for. */
+  const [loaded, setLoaded] = React.useState<number | undefined>(0);
   const [view, setView] = React.useState<View>();
   /** What lies in the drawer. There is one drawer, so it is one thing. */
   const [drawer, setDrawer] = React.useState<CardId | "places">();
@@ -121,6 +123,7 @@ export function useWorld() {
     };
 
     const begin = async () => {
+      setLoaded(0);
       if (!canDraw(element)) throw new Error(NONE);
       const { World, readCoats } = await import("@/world/world");
       // Letters that don't arrive are no reason to stop. The signs are written again when they come late.
@@ -135,8 +138,6 @@ export function useWorld() {
         light: now.current.mode === "light",
         theme: now.current.theme,
       });
-      const observer = new ResizeObserver(() => made.resize(element.clientWidth, element.clientHeight));
-      const seen = () => made.run(document.visibilityState === "visible");
       const lost = (event: Event) => {
         event.preventDefault();
         made.run(false);
@@ -147,8 +148,24 @@ export function useWorld() {
           back.current = () => world.current?.enter(true, last.current);
         }
         setPresence("coming");
+        setLoaded(0);
         setAttempt(1);
       };
+      element.addEventListener("webglcontextlost", lost);
+      // Whoever leaves meanwhile doesn't need the rest of it.
+      stop = () => {
+        element.removeEventListener("webglcontextlost", lost);
+        made.dispose();
+      };
+      try {
+        await made.build((share) => setLoaded(Math.round(share * 100)));
+      } catch (error) {
+        if (gone) return;
+        throw error;
+      }
+      if (gone) return;
+      const observer = new ResizeObserver(() => made.resize(element.clientWidth, element.clientHeight));
+      const seen = () => made.run(document.visibilityState === "visible");
       made.onView = setView;
       made.onCard = (next) => place.show(next);
       made.muted = silent.current;
@@ -164,7 +181,6 @@ export function useWorld() {
       else made.lean(START);
       observer.observe(element);
       document.addEventListener("visibilitychange", seen);
-      element.addEventListener("webglcontextlost", lost);
       world.current = made;
       made.onReady = () => {
         ready.current = true;
@@ -185,7 +201,7 @@ export function useWorld() {
       };
     };
 
-    // The words come first. The valley takes a moment of hard work, and nothing else can happen during it.
+    // The words come first.
     const start = () => {
       load.current = undefined;
       begin().catch((error: unknown) => {
@@ -194,7 +210,12 @@ export function useWorld() {
         give(error instanceof Error ? error.message : String(error));
       });
     };
-    if (thrifty()) load.current = start;
+    if (thrifty()) {
+      load.current = start;
+      setLoaded(undefined);
+    }
+    // The download doesn't have to wait for the words.
+    else void import("@/world/world").catch(() => undefined);
     const timer = thrifty() ? undefined : setTimeout(start, 120);
     return () => {
       gone = true;
@@ -206,6 +227,7 @@ export function useWorld() {
   /** Once more, from the beginning. */
   const retry = React.useCallback(() => {
     setPresence("coming");
+    setLoaded(0);
     setReason(undefined);
     setAttempt((attempt) => attempt + 1);
   }, []);
@@ -293,6 +315,7 @@ export function useWorld() {
     canvas,
     world,
     presence,
+    loaded,
     reason,
     attempt,
     retry,

@@ -43,6 +43,7 @@ export function Valley() {
     canvas,
     world,
     presence,
+    loaded,
     reason,
     attempt,
     retry,
@@ -110,6 +111,7 @@ export function Valley() {
             reason={reason}
             onRetry={retry}
             presence={presence}
+            loaded={loaded}
             waiting={waiting}
             onEnter={enter}
             onIndex={toggleIndex}

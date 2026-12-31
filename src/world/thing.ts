@@ -4,6 +4,7 @@ import type { FindId } from "@/content/finds";
 import type { Palette } from "@/scene/colors";
 import type { Air } from "./air";
 import type { Gesture } from "./figure";
+import type { Glow } from "./lamps";
 import type { Land } from "./land";
 import type { Sound } from "./sound";
 import type { Solid, Walker } from "./walker";
@@ -63,6 +64,8 @@ export interface Place {
   readonly group: Group;
   readonly solids: readonly Solid[];
   readonly things: readonly Thing[];
+  /** Where its lamps are. */
+  readonly glows?: readonly Glow[];
   /** `near` is false when nobody could see small movements from where they are. */
   update(delta: number, near: boolean): void;
 }

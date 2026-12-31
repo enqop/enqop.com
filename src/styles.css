@@ -40,6 +40,10 @@
   }
 }
 
+.valley-loading {
+  width: min(100%, 22rem);
+}
+
 .valley-start {
   position: absolute;
   inset: 0;

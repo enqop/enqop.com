@@ -3,7 +3,7 @@
 //   bun run capture valley http://localhost:4173       everything
 //   bun run capture valley http://localhost:4173 tall  only this one
 //
-// Time on the page is moved by hand, so the same moment is shown again on any computer. Needs ffmpeg, and once `bunx playwright install chromium`.
+// Time on the page is mostly moved by hand, so the same moment is shown again on any computer. Needs ffmpeg, and once `bunx playwright install chromium`.
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,6 +15,8 @@ interface Scene {
   /** The part of the address after `#`. */
   hash: string;
   viewport: { width: number; height: number };
+  /** Time isn't moved by hand: the valley waits for the graphics card, which has its own. */
+  live?: boolean;
   /** Width of the finished picture. */
   width: number;
   /** Brings the page to the moment worth showing. */
@@ -36,8 +38,8 @@ const press = (page: Page, text: string) => page.locator("button", { hasText: te
 /** Leaves only the valley, for the picture that is there before it and instead of it. */
 async function onlyValley(page: Page) {
   await page.addStyleTag({ content: ".valley-start, .valley-picture { visibility: hidden }" });
-  await pass(page, 3, 600);
-  await page.waitForSelector("[data-presence=here]");
+  await page.waitForSelector("[data-presence=here]", { timeout: 90_000 });
+  await page.waitForTimeout(600);
 }
 
 const scenes: Record<string, Record<string, Scene>> = {
@@ -75,8 +77,8 @@ const scenes: Record<string, Record<string, Scene>> = {
     },
   },
   valley: {
-    wide: { hash: "", viewport: { width: 1600, height: 900 }, width: 2000, prepare: onlyValley },
-    tall: { hash: "", viewport: { width: 390, height: 844 }, width: 780, prepare: onlyValley },
+    wide: { hash: "", viewport: { width: 1600, height: 900 }, width: 2000, live: true, prepare: onlyValley },
+    tall: { hash: "", viewport: { width: 390, height: 844 }, width: 780, live: true, prepare: onlyValley },
   },
 };
 
@@ -86,7 +88,7 @@ function ffmpeg(...args: string[]) {
 }
 
 async function capture(browser: Browser, url: string, name: string, scene: Scene) {
-  const { hash, viewport, width, prepare, clip } = scene;
+  const { hash, viewport, width, live, prepare, clip } = scene;
   const target = fileURLToPath(new URL(`../src/assets/${name}`, import.meta.url));
   const folder = await mkdtemp(join(tmpdir(), "capture-"));
   const page = await browser.newPage({
@@ -103,7 +105,7 @@ async function capture(browser: Browser, url: string, name: string, scene: Scene
         return seed / 2147483647;
       };
     });
-    await page.clock.install({ time: new Date("2027-01-01T21:00:00Z") });
+    if (!live) await page.clock.install({ time: new Date("2027-01-01T21:00:00Z") });
     await page.goto(`${url}#${hash}`);
     await page.waitForTimeout(1000);
     await prepare?.(page);
