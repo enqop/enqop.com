@@ -127,10 +127,10 @@ export function useWorld() {
     const begin = async () => {
       setLoaded(0);
       if (!canDraw(element)) throw new Error(NONE);
-      const { World, readCoats } = await import("@/world/world");
-      // Letters that don't arrive are no reason to stop. The signs are written again when they come late.
+      // Letters that don't arrive are no reason to wait. The signs are written again when they come late.
       const letters = document.fonts?.load('600 20px "Mona Sans Variable"').catch(() => undefined);
-      await Promise.race([letters, new Promise((go) => setTimeout(go, 1500))]);
+      const { World, readCoats } = await import("@/world/world");
+      await Promise.race([letters, new Promise((go) => setTimeout(go, 300))]);
       if (gone) return;
       const made = new World({
         canvas: element,

@@ -1,5 +1,5 @@
 // Puts the HTML of the page into dist/index.html, and writes a document for every project. Runs after both builds.
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const SITE = "https://enqop.com";
@@ -14,9 +14,27 @@ if (!html.includes(EMPTY)) throw new Error(`dist/index.html has no ${EMPTY}`);
 const styles = /<link rel="stylesheet"[^>]*>/.exec(html)?.[0].replace("./", "../");
 if (!styles) throw new Error("dist/index.html has no styles");
 
+// The valley and the letters are asked for at once, and not only after the script of the page has run. Whoever saves data
+// is asked first, so for them there is only the page.
+const assets = await readdir(path("dist/assets"));
+const asset = (start: string, end: string) => {
+  const found = assets.find((name) => name.startsWith(start) && name.endsWith(end));
+  if (!found) throw new Error(`dist/assets has no ${start}…${end}`);
+  return `./assets/${found}`;
+};
+const early = `<link rel="preload" href="${asset("mona-sans-latin-wdth", ".woff2")}" as="font" type="font/woff2" crossorigin />
+    <script>
+      if (!navigator.connection?.saveData) {
+        const link = document.createElement("link");
+        Object.assign(link, { rel: "modulepreload", href: "${asset("world-", ".js")}", crossOrigin: "" });
+        document.head.append(link);
+      }
+    </script>
+  </head>`;
+
 await writeFile(
   path("dist/index.html"),
-  html.replace(EMPTY, () => `<div id="root">${render()}</div>`),
+  html.replace("</head>", () => early).replace(EMPTY, () => `<div id="root">${render()}</div>`),
 );
 
 const page = (title: string, about: string, address: string | undefined, body: string) => `<!doctype html>

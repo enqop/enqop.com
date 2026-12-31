@@ -1,7 +1,11 @@
 import {
   ACESFilmicToneMapping,
+  type BufferGeometry,
+  Frustum,
   HalfFloatType,
   type Light,
+  type Material,
+  Matrix4,
   type Mesh,
   type Object3D,
   type PerspectiveCamera,
@@ -80,6 +84,22 @@ const eye = {
   `,
 };
 
+/** Anything with a surface: shapes, points and lines. */
+type Drawn = Mesh<BufferGeometry, Material>;
+const isDrawn = (object: Object3D): object is Drawn => (object as Mesh).material !== undefined;
+
+interface Program {
+  isReady(): boolean;
+}
+
+/** `compile` goes through everything below as well, which has its own turn. */
+function compileOne(renderer: WebGLRenderer, object: Drawn, camera: PerspectiveCamera, scene: Scene) {
+  const { children } = object;
+  object.children = [];
+  renderer.compile(object, camera, scene);
+  object.children = children;
+}
+
 /** Draws the valley as well as the computer can without getting slow. */
 export class Lens {
   readonly renderer: WebGLRenderer;
@@ -87,11 +107,20 @@ export class Lens {
   /** Called with the share of the grass that can be drawn, and the pixels for each point. */
   onDetail: ((grass: number, density: number) => void) | undefined;
   private readonly composer: EffectComposer;
+  private readonly view: RenderPass;
   private readonly bloom: UnrealBloomPass;
   private readonly eye: ShaderPass;
   private readonly detail: Detail;
   private drawn = 0;
   private readonly fences: WebGLSync[] = [];
+  /** What has its programs, or soon will have them. */
+  private readonly begun = new WeakSet<Drawn>();
+  private readonly rehearsed = new WeakSet<object>();
+  /** What the first picture shows. */
+  private first = new Set<Drawn>();
+  private readonly stamp = new WebGLRenderTarget(STAMP, STAMP, { type: HalfFloatType });
+  /** A small screen is mostly a phone. */
+  readonly handheld = Math.min(screen.width, screen.height) < 600;
 
   constructor(canvas: HTMLCanvasElement, scene: Scene, camera: PerspectiveCamera, gentle: boolean) {
     this.renderer = new WebGLRenderer({ canvas, powerPreference: "high-performance" });
@@ -102,12 +131,12 @@ export class Lens {
     this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
     this.bloom = new UnrealBloomPass(new Vector2(1, 1), 0.34, 0.75, 0.7);
     this.eye = new ShaderPass(eye);
-    this.composer.addPass(new RenderPass(scene, camera));
+    this.view = new RenderPass(scene, camera);
+    this.composer.addPass(this.view);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.composer.addPass(this.eye);
-    // A small screen is mostly a phone.
-    this.detail = new Detail(Math.min(screen.width, screen.height) < 600, gentle);
+    this.detail = new Detail(this.handheld, gentle);
   }
 
   /** At noon there is much more light, so less of it is let in, and only the sun itself shines. */
@@ -132,90 +161,172 @@ export class Lens {
   }
 
   /**
-   * Lets the graphics card get ready before the first picture. It translates about a hundred programs, and does so in
+   * Lets the graphics card get ready for the first picture, and only for what is in it. It translates the programs in
    * the background, as long as nobody draws with one that isn't finished: then the whole page would have to wait.
    */
   async prepare(scene: Scene, camera: PerspectiveCamera, pace: Pace, report: (share: number) => void) {
-    const { renderer } = this;
     scene.updateMatrixWorld(true);
-    const parts = [...scene.children];
-    for (const [index, part] of parts.entries()) {
+    // More than the window shows, because the first steps turn it.
+    const wide = camera.clone();
+    wide.fov = Math.min(120, camera.fov + 25);
+    wide.updateProjectionMatrix();
+    wide.updateMatrixWorld(true);
+    const seen = new Frustum().setFromProjectionMatrix(
+      new Matrix4().multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse),
+    );
+    const drawn = new Set<Drawn>();
+    scene.traverseVisible((object) => {
+      if (isDrawn(object) && (!object.frustumCulled || seen.intersectsObject(object))) drawn.add(object);
+    });
+    this.first = drawn;
+    await this.warm(scene, drawn, camera, pace, report);
+    const { composer } = this;
+    composer.renderTarget1.samples = composer.renderTarget2.samples = this.detail.quality.smooth;
+    composer.setPixelRatio(1);
+    composer.setSize(STAMP, STAMP);
+    // The scene itself is ready, so this is only about what happens to the picture afterwards.
+    this.view.enabled = false;
+    composer.render(0);
+    this.view.enabled = true;
+    await this.finished();
+    await pace();
+  }
+
+  /** Starts to translate the programs of something new, which goes on in the background while the next thing is made. */
+  async begin(scene: Scene, part: Object3D, camera: PerspectiveCamera, pace: Pace) {
+    const drawn = new Set<Drawn>();
+    part.traverseVisible((object) => {
+      if (isDrawn(object)) drawn.add(object);
+    });
+    await this.translate(scene, drawn, camera, pace);
+  }
+
+  /** The rest of what is in the scene, after the first picture. */
+  async complete(scene: Scene, camera: PerspectiveCamera, pace: Pace) {
+    const rest = new Set<Drawn>();
+    scene.traverse((object) => {
+      if (isDrawn(object) && !this.first.has(object)) rest.add(object);
+    });
+    this.first.clear();
+    await this.warm(scene, rest, camera, pace);
+  }
+
+  /** Something that isn't in the scene yet. Afterwards it can be added, and nobody has to wait for it. */
+  async ready(scene: Scene, part: Object3D, camera: PerspectiveCamera, pace: Pace) {
+    const drawn = new Set<Drawn>();
+    part.updateMatrixWorld(true);
+    part.traverse((object) => {
+      if (isDrawn(object)) drawn.add(object);
+    });
+    await this.warm(scene, drawn, camera, pace, undefined, part);
+  }
+
+  private async translate(scene: Scene, drawn: ReadonlySet<Drawn>, camera: PerspectiveCamera, pace: Pace) {
+    const { renderer, stamp } = this;
+    const { smooth } = this.detail.quality;
+    if (stamp.samples !== smooth) {
+      stamp.dispose();
+      stamp.samples = smooth;
+    }
+    for (const object of drawn) {
+      if (this.begun.has(object)) continue;
+      this.begun.add(object);
       // The programs depend on what is drawn into, so it has to be the same as later.
-      renderer.setRenderTarget(this.composer.renderTarget1);
-      renderer.compile(part, camera, scene);
+      renderer.setRenderTarget(stamp);
+      compileOne(renderer, object, camera, scene);
       renderer.setRenderTarget(null);
-      report((index / parts.length) * 0.2);
       await pace();
     }
+  }
+
+  private async warm(
+    scene: Scene,
+    drawn: ReadonlySet<Drawn>,
+    camera: PerspectiveCamera,
+    pace: Pace,
+    report?: (share: number) => void,
+    part?: Object3D,
+  ) {
+    const { renderer } = this;
+    await this.translate(scene, drawn, camera, pace);
     const textures = new Set<Texture>();
-    scene.traverse((object) => {
-      const { map } = ((object as Mesh).material ?? {}) as { map?: Texture | null };
+    for (const { material } of drawn) {
+      const { map } = material as { map?: Texture | null };
       if (map?.image) textures.add(map);
-    });
+    }
     let sent = 0;
     for (const texture of textures) {
       renderer.initTexture(texture);
-      report(0.2 + (++sent / textures.size) * 0.2);
+      report?.((++sent / textures.size) * 0.3);
       await pace();
     }
-    const programs = (renderer.info.programs ?? []) as unknown as readonly { isReady(): boolean }[];
+    const programs = new Set<Program>();
+    for (const { material } of drawn) {
+      const { currentProgram } = renderer.properties.get(material) as { currentProgram?: Program };
+      if (currentProgram) programs.add(currentProgram);
+    }
     const began = performance.now();
     for (;;) {
-      const done = programs.filter((program) => program.isReady()).length;
-      report(0.4 + (done / Math.max(1, programs.length)) * 0.2);
+      let done = 0;
+      for (const program of programs) if (program.isReady()) done++;
+      report?.(0.3 + (done / Math.max(1, programs.size)) * 0.3);
       // A browser that never says so shouldn't keep anybody waiting.
-      if (done === programs.length || performance.now() - began > PATIENT) break;
-      await new Promise((go) => setTimeout(go, 30));
+      if (done === programs.size || performance.now() - began > PATIENT) break;
+      await new Promise((go) => setTimeout(go, 16));
       await pace();
     }
-    await this.rehearse(scene, camera, pace, (share) => report(0.6 + share * 0.4));
+    await this.rehearse(scene, drawn, camera, pace, (share) => report?.(0.6 + share * 0.4), part);
   }
 
   /**
    * Draws everything once, on a picture as small as a stamp. The graphics card finishes its programs and fetches the
    * shapes only when they are used, and all of them in one frame would hold up the page.
    */
-  private async rehearse(scene: Scene, camera: PerspectiveCamera, pace: Pace, report: (share: number) => void) {
-    const { renderer, composer } = this;
+  private async rehearse(
+    scene: Scene,
+    drawn: ReadonlySet<Drawn>,
+    camera: PerspectiveCamera,
+    pace: Pace,
+    report: (share: number) => void,
+    part?: Object3D,
+  ) {
+    const { renderer, stamp } = this;
     const { shadowMap } = renderer;
-    const groups = new Map<unknown, Object3D[]>();
-    const lights: Object3D[] = [];
-    scene.traverse((object) => {
-      if ((object as Light).isLight) lights.push(object);
-      const { material } = object as Mesh;
-      if (!material) return;
-      // Those with the same program can go together.
-      const { currentProgram } = renderer.properties.get(material) as { currentProgram?: unknown };
-      const key = currentProgram ?? material;
+    const groups = new Map<unknown, Drawn[]>();
+    for (const object of drawn) {
+      // Those with the same program can go together, and so can all whose program was used before.
+      const { currentProgram } = renderer.properties.get(object.material) as { currentProgram?: Program };
+      const known = currentProgram && this.rehearsed.has(currentProgram);
+      const key = known ? "known" : (currentProgram ?? object.material);
       const group = groups.get(key);
       if (group) group.push(object);
       else groups.set(key, [object]);
+    }
+    for (const key of groups.keys()) if (typeof key === "object" && key) this.rehearsed.add(key);
+    const lights: Object3D[] = [];
+    scene.traverse((object) => {
+      if ((object as Light).isLight) lights.push(object);
     });
-    composer.renderTarget1.samples = composer.renderTarget2.samples = this.detail.quality.smooth;
-    composer.setPixelRatio(1);
-    composer.setSize(STAMP, STAMP);
-    const usual = camera.layers.mask;
-    for (const light of lights) light.layers.enable(ALONE);
-    shadowMap.autoUpdate = false;
     let done = 0;
     for (const group of groups.values()) {
-      for (const object of group) object.layers.enable(ALONE);
+      const usual = camera.layers.mask;
+      for (const object of [...lights, ...group]) object.layers.enable(ALONE);
+      if (part) scene.add(part);
       camera.layers.set(ALONE);
+      shadowMap.autoUpdate = false;
       shadowMap.needsUpdate = group.some((object) => object.castShadow);
-      renderer.setRenderTarget(composer.renderTarget1);
+      renderer.setRenderTarget(stamp);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
+      // The next picture has its own shadows again.
+      shadowMap.autoUpdate = shadowMap.needsUpdate = true;
       camera.layers.mask = usual;
-      for (const object of group) object.layers.disable(ALONE);
+      if (part) scene.remove(part);
+      for (const object of [...lights, ...group]) object.layers.disable(ALONE);
       await this.finished(AHEAD);
       report(++done / groups.size);
       await pace();
     }
-    for (const light of lights) light.layers.disable(ALONE);
-    shadowMap.autoUpdate = shadowMap.needsUpdate = true;
-    composer.render(0);
-    await this.finished();
-    await pace();
   }
 
   /** Waits, without holding up the page, until the graphics card has no more than `rest` pieces of work before it. */
@@ -260,6 +371,7 @@ export class Lens {
 
   dispose() {
     this.composer.dispose();
+    this.stamp.dispose();
     this.bloom.dispose();
     this.eye.dispose();
     this.renderer.dispose();

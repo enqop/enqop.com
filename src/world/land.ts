@@ -166,7 +166,10 @@ function floorOf(spot: Spot, x: number, z: number) {
     const out = Math.max(Math.abs(x - cx - 6) - 30, Math.abs(z - cz) - 22, 0);
     return 1 - smooth(0, 12, out);
   }
-  return 1 - smooth(radius, radius + 13, Math.hypot(x - cx, z - cz));
+  const [dx, dz] = [x - cx, z - cz];
+  // Most of the valley is far away from all of them.
+  if (Math.abs(dx) > radius + 13 || Math.abs(dz) > radius + 13) return 0;
+  return 1 - smooth(radius, radius + 13, Math.hypot(dx, dz));
 }
 
 const later = ["livery", "arcade", "dot", "yard", "room", "geoscan", "downside", "pitch"] as const;

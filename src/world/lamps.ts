@@ -142,7 +142,7 @@ export class Lamps {
     return places;
   }
 
-  /** After everything that glows has been added. */
+  /** After something that glows has been added. */
   finish() {
     const geometry = new BufferGeometry();
     geometry.setAttribute(
@@ -159,6 +159,11 @@ export class Lamps {
         1,
       ),
     );
+    if (this.halos) {
+      this.halos.geometry.dispose();
+      this.halos.geometry = geometry;
+      return;
+    }
     this.halos = new Points(
       geometry,
       paint(this.shared, {

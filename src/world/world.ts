@@ -2,6 +2,7 @@ import {
   Color,
   HalfFloatType,
   Matrix3,
+  type Object3D,
   PerspectiveCamera,
   Scene,
   type Texture,
@@ -27,7 +28,7 @@ import { createMaterials } from "./kit";
 import { Lamps } from "./lamps";
 import { Land, SHAFT, smooth, spots, WATER } from "./land";
 import { Lens } from "./lens";
-import { createPace } from "./pace";
+import { createPace, createSparePace } from "./pace";
 import { People } from "./people";
 import { Antipode } from "./places/antipode";
 import { Arcade } from "./places/arcade";
@@ -101,9 +102,19 @@ export interface WorldSetup {
 
 /** Milliseconds between two pictures while nobody walks. A little less than two frames of a usual screen. */
 const REST = 28;
+/** Where a place is, and how wide. */
+interface Spot {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+interface Coming extends Spot {
+  make(): Place;
+}
+
 const CROWD = 380;
 /** Pieces that the valley is built in, and how much of the waiting they are. */
-const PIECES = 28;
+const PIECES = 13;
 const BUILT = 0.45;
 /** Where the camera is before anybody has come in. */
 const WATCH = { eye: new Vector3(1.5, 15.72, 136.9), look: new Vector3(3.4, 15.9, 120) };
@@ -146,7 +157,7 @@ export class World {
   /** The buttons for places and settings have a key, too. */
   onKey: ((code: string) => void) | undefined;
   factory!: Factory;
-  wakeful!: Wakeful;
+  wakeful: Wakeful | undefined;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(58, 1, 0.12, 1300);
   private readonly shared = createAir();
@@ -158,8 +169,8 @@ export class World {
   private follow!: Follow;
   private keepers!: Keepers;
   private crew!: Crew;
-  private livery!: Livery;
-  private dot!: Dot;
+  private livery: Livery | undefined;
+  private dot: Dot | undefined;
   private guide!: Vesper;
   private glitches!: Glitches;
   private pier!: Pier;
@@ -167,9 +178,12 @@ export class World {
   private readonly inView = new Matrix3();
   private crowd!: People;
   private antipode!: Antipode;
-  private meadow!: Meadow;
-  private places: readonly { place: Place; x: number; z: number; radius: number }[] = [];
-  private things!: Thing[];
+  private meadow: Meadow | undefined;
+  private readonly places: { place: Place; x: number; z: number; radius: number }[] = [];
+  /** What isn't seen from the start. It is made while somebody already looks around, the nearest first. */
+  private readonly coming: Coming[] = [];
+  private filling = false;
+  private readonly things: Thing[] = [];
   private readonly solids: Solid[] = [];
   private readonly palette: Palette;
   private readonly coats: readonly Coat[];
@@ -213,6 +227,9 @@ export class World {
   /** How far the middle of the picture is from the middle of the window, as shares of its size. */
   private readonly shift = { now: new Vector2(), goal: new Vector2() };
   private drawn = 0;
+  private density = 1;
+  /** The theme they wear now. */
+  private worn: string | undefined;
   /** Seconds that are left of the first movement. */
   private turning = 0;
   /** Over zooid, for its name. */
@@ -256,7 +273,13 @@ export class World {
     await next();
     this.lamps = new Lamps(shared, land);
     const materials = createMaterials(shared);
-    await next();
+    // The programs depend on the lights, so they are there before anything else.
+    const add = async (...parts: Object3D[]) => {
+      scene.add(...parts);
+      for (const part of parts) await this.lens.begin(scene, part, camera, pace);
+      await next();
+    };
+    await add(this.valley.lights, this.lamps.group, this.valley.group);
 
     const ground: Ground = {
       height: (x, z) =>
@@ -299,41 +322,38 @@ export class World {
       },
       note: (key, sentence) => story.note(key, sentence),
     };
-    // One after the other. Each of them is a small world.
-    const places: { place: Place; x: number; z: number; radius: number }[] = [];
-    const put = async <Kind extends Place>(place: Kind, at: { x: number; z: number; radius: number }) => {
-      places.push({ place, x: at.x, z: at.z, radius: at.radius });
-      await next();
+    // Only what is seen from the start. Each of them is a small world, so the others come later.
+    const put = async <Kind extends Place>(place: Kind, at: Spot) => {
+      await add(this.settle(place, at).group);
       return place;
     };
-    await put(new Cabin(host, materials, coats, (coat) => this.wear(coat)), spots.cabin);
-    this.wakeful = await put(new Wakeful(host, materials, this.lamps), spots.wakeful);
-    this.antipode = await put(new Antipode(host, materials), spots.antipode);
-    this.antipode.prepare(this.lens.renderer, gentle ? 1024 : 2048);
-    await next();
-    this.pier = await put(new Pier(host, materials), { x: 26, z: 50, radius: 30 });
-    await put(new Misbelief(host, materials), spots.misbelief);
-    await put(new Feint(host, materials), spots.feint);
-    await put(new Vulnt(host, materials), spots.vulnt);
-    await put(new Stones(host, materials), { x: -8, z: 85, radius: 20 });
-    this.meadow = await put(new Meadow(host, materials), spots.meadow);
     this.factory = await put(new Factory(host, story, materials), spots.island);
     this.factory.onStage = (stage) => this.follows(stage);
-    this.livery = await put(new Livery(host, materials), spots.livery);
-    this.dot = await put(new Dot(host, story.found.has("dot"), materials), spots.dot);
-    await put(new Arcade(host, materials), spots.arcade);
-    await put(new Yard(host, story.found.has("balloons"), materials), spots.yard);
-    await put(new GeoScan(host, materials), spots.geoscan);
-    await put(new Downside(host, materials), spots.downside);
-    await put(new Room(host, story.found.has("room"), materials), spots.room);
+    this.antipode = await put(new Antipode(host, materials), spots.antipode);
+    this.antipode.prepare(this.lens.renderer, gentle || this.lens.handheld ? 1024 : 2048);
+    await next();
+    this.pier = await put(new Pier(host, materials), { x: 26, z: 50, radius: 30 });
     await put(new Bench(host, story.found.has("bench"), materials), { ...BENCH, radius: 5 });
-    await put(new Lap(host, materials), { x: 0, z: 0, radius: 200 });
-    this.places = places;
-    for (const { place } of this.places) {
-      this.solids.push(...place.solids);
-      scene.add(place.group);
-      this.lamps.glows.push(...(place.glows ?? []));
-    }
+    const later = (at: Spot, make: () => Place) => this.coming.push({ ...at, make });
+    later(spots.cabin, () => new Cabin(host, materials, coats, (coat) => this.wear(coat)));
+    later(spots.wakeful, () => (this.wakeful = new Wakeful(host, materials, this.lamps)));
+    later(spots.misbelief, () => new Misbelief(host, materials));
+    later(spots.feint, () => new Feint(host, materials));
+    later(spots.vulnt, () => new Vulnt(host, materials));
+    later({ x: -8, z: 85, radius: 20 }, () => new Stones(host, materials));
+    later(spots.meadow, () => (this.meadow = new Meadow(host, materials)));
+    later(spots.livery, () => {
+      this.livery = new Livery(host, materials);
+      if (this.worn) this.livery.repaint(this.worn);
+      return this.livery;
+    });
+    later(spots.dot, () => (this.dot = new Dot(host, story.found.has("dot"), materials)));
+    later(spots.arcade, () => new Arcade(host, materials));
+    later(spots.yard, () => new Yard(host, story.found.has("balloons"), materials));
+    later(spots.geoscan, () => new GeoScan(host, materials));
+    later(spots.downside, () => new Downside(host, materials));
+    later(spots.room, () => new Room(host, story.found.has("room"), materials));
+    later({ x: 0, z: 0, radius: 200 }, () => new Lap(host, materials));
     this.solids.push(...this.valley.solids, ...this.lamps.solids);
     this.lamps.finish();
 
@@ -343,7 +363,7 @@ export class World {
     this.keepers.onSpeak = (line) => story.say(line);
     this.crew = new Crew(host, this.lamps);
     this.crew.onChange = (change) => this.tell(change);
-    this.things = [...this.places.flatMap(({ place }) => place.things), this.keepers.thing, this.crew.thing];
+    this.things.push(this.keepers.thing, this.crew.thing);
     this.guide = new Vesper(shared);
     this.glitches = new Glitches(this.valley.forest);
     this.glitches.onSlip = () => this.sound?.slip(0.7);
@@ -352,16 +372,15 @@ export class World {
       if (!change.live && !this.met.has("factory") && story.quiet) story.say(vesper.morningTried);
     };
     this.falls = new Falls(shared);
-    scene.add(this.falls.points);
-    await next();
+    await add(this.falls.points);
     this.crowd = this.gather();
     await next();
     this.figure = new Figure(shared);
     this.follow = new Follow(camera);
     this.follow.calm = calm;
-    scene.add(this.valley.group, this.valley.lights, this.lamps.group, this.keepers.people.mesh, this.crowd.mesh);
-    scene.add(this.crew.group);
-    scene.add(this.guide.points, this.glitches.group, this.figure.group, this.figure.cloth);
+    scene.add(this.crowd.mesh);
+    await add(this.figure.group, this.figure.cloth, this.keepers.people.mesh, this.crew.group);
+    await add(this.guide.points, this.glitches.group);
     const over = (spot: keyof typeof spots, up: number) =>
       new Vector3(spots[spot].x, spots[spot].y + up, spots[spot].z);
     this.titles = new Titles({
@@ -388,10 +407,11 @@ export class World {
     };
     story.onLine = () => this.sound?.chirp();
     this.lens.onDetail = (grass, density) => {
+      this.density = density;
       this.valley.grass.share = grass;
       this.factory.simple = grass < 0.7;
       for (const part of [this.valley, this.lamps, this.meadow, this.guide, this.dot, this.falls])
-        part.density = density;
+        if (part) part.density = density;
       this.pier.zooid.density = density;
       this.pier.zooid.resize(this.lens.size.x * density, this.lens.size.y * density);
     };
@@ -406,6 +426,47 @@ export class World {
     this.view = this.see();
     await next();
     await this.lens.prepare(scene, camera, pace, (share) => report(BUILT + share * (1 - BUILT)));
+  }
+
+  /** From now on it is a part of the valley. It is seen as soon as it is in the scene. */
+  private settle<Kind extends Place>(place: Kind, { x, z, radius }: Spot) {
+    this.places.push({ place, x, z, radius });
+    this.solids.push(...place.solids);
+    this.things.push(...place.things);
+    this.lamps.glows.push(...(place.glows ?? []));
+    return place;
+  }
+
+  /** Makes the rest of the valley, a little in each frame. */
+  private async fill() {
+    const pace = createSparePace(this.stop.signal);
+    this.filling = true;
+    let complete = false;
+    try {
+      while (this.coming.length) {
+        const { x, z } = this.walker;
+        const far = (spot: Spot) => Math.hypot(spot.x - x, spot.z - z) - spot.radius;
+        this.coming.sort((a, b) => far(b) - far(a));
+        const next = this.coming.at(-1);
+        // Where they stand comes first, then what is behind them, and then everything else.
+        if (!complete && next && far(next) > 0) {
+          complete = true;
+          await this.lens.complete(this.scene, this.camera, pace);
+          continue;
+        }
+        const spot = this.coming.pop();
+        if (!spot) break;
+        await pace();
+        const place = spot.make();
+        await pace();
+        for (const part of [this.meadow, this.dot]) if (part) part.density = this.density;
+        await this.lens.ready(this.scene, place.group, this.camera, pace);
+        this.scene.add(this.settle(place, spot).group);
+        this.lamps.finish();
+      }
+    } finally {
+      this.filling = false;
+    }
   }
 
   /** What they wore the last time is there from the first picture on. */
@@ -424,7 +485,8 @@ export class World {
     this.figure.wear(season.outfit);
     this.figure.coatColor.copy(coat.coat);
     this.figure.liningColor.copy(coat.lining);
-    this.livery.repaint(theme);
+    this.worn = theme;
+    this.livery?.repaint(theme);
   }
 
   /** Everybody who comes up to see the morning. */
@@ -584,7 +646,8 @@ export class World {
     this.figure.liningColor.copy(lining);
     this.figure.act("cheer");
     this.sound?.tick(true);
-    this.livery.repaint(theme);
+    this.worn = theme;
+    this.livery?.repaint(theme);
     this.onWear?.(theme);
   }
 
@@ -739,7 +802,8 @@ export class World {
       // The first frame can carry a time from before this began.
       const passed = Math.max(0, now - this.before) / 1000;
       this.before = now;
-      if (!resting || passed > 0.05) this.lens.watch(passed);
+      // While the rest is made, slow frames say nothing about the picture.
+      if (!this.filling && (!resting || passed > 0.05)) this.lens.watch(passed);
       this.step(Math.min(passed, 0.1));
       this.draw(passed);
     };
@@ -987,7 +1051,7 @@ export class World {
     };
     sound.update(delta, mix);
     const { alarm } = this.lamps;
-    sound.adjust("shop", below ? 0 : 0.5, wakeful.system.slow ? -260 * alarm : 0);
+    sound.adjust("shop", below ? 0 : 0.5, wakeful?.system.slow ? -260 * alarm : 0);
     for (const source of ["planet", "gate", "meadow"] as const) sound.adjust(source, below ? 0 : 0.5);
   }
 
@@ -1036,7 +1100,7 @@ export class World {
     valley.glint(
       1,
       this.ahead.set(spots.wakeful.x, 9, spots.wakeful.z),
-      wakeful.system.slow ? this.palette.failing : this.palette.well,
+      wakeful?.system.slow ? this.palette.failing : this.palette.well,
       0.7,
     );
     valley.glint(2, this.guide.at, this.palette.ink, 0.9);
@@ -1050,7 +1114,11 @@ export class World {
     const { x: width, y: height } = this.lens.size;
     camera.setViewOffset(width, height, -now.x * width, -now.y * height, width, height);
     this.lens.draw(passed);
-    if (++this.drawn === 2) this.onReady?.();
+    if (++this.drawn !== 2) return;
+    this.onReady?.();
+    this.fill().catch((error: unknown) => {
+      if (!this.stop.signal.aborted) console.warn("A part of the valley is missing.", error);
+    });
   }
 
   /** Everything as on the first night. */
