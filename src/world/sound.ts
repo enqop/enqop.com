@@ -1,5 +1,7 @@
 import { createLuck } from "./luck";
 import { Composer, type Mood } from "./music";
+import { birds, crickets, echo, hiss, lapping, type Recording, rumble, type Studio, workshop } from "./noises";
+import { createSparePace } from "./pace";
 import type { Happening } from "./walker";
 
 /** How loud each part is at this moment, from 0 to 1. */
@@ -59,8 +61,8 @@ export class Sound {
     GainNode
   >;
   private readonly breeze: BiquadFilterNode;
-  private readonly noise: AudioBuffer;
-  private readonly hiss: AudioBuffer;
+  private hiss: AudioBuffer | null = null;
+  private readonly gone = new AbortController();
   private readonly voices: OscillatorNode[] = [];
   private readonly sources = new Map<Source, { loud: GainNode; panner: PannerNode; voices: OscillatorNode[] }>();
   private samples = new Map<string, AudioBuffer>();
@@ -79,25 +81,10 @@ export class Sound {
     this.out = this.loud(LOUD, limiter);
 
     this.room = context.createConvolver();
-    this.room.buffer = this.fill(3.6, 2, (t) => (this.luck() * 2 - 1) * Math.exp(-t * 1.7) * Math.min(1, t * 60));
     this.room.connect(this.loud(0.5, this.out));
-
-    let brown = 0;
-    this.noise = this.fill(7, 1, () => {
-      brown = brown * 0.985 + (this.luck() * 2 - 1) * 0.12;
-      return brown;
-    });
-    this.hiss = this.fill(5, 1, () => (this.luck() * 2 - 1) * 0.4);
 
     this.piano = this.loud(0, this.out);
     this.piano.connect(this.loud(0.9, this.room));
-    // They take a moment. Until then there is only the wind.
-    void import("./samples")
-      .then(({ readSamples }) => readSamples(context))
-      .then((samples) => {
-        this.samples = samples;
-      })
-      .catch((error: unknown) => console.warn("The valley has no recordings.", error));
 
     const bed = () => this.loud(0, this.out);
     this.beds = {
@@ -113,16 +100,12 @@ export class Sound {
     for (const wet of ["night", "morning", "hall", "birds"] as const) this.beds[wet].connect(this.room);
 
     this.breeze = this.filter("bandpass", 420, 0.7, this.loud(1.5, this.beds.wind));
-    this.loop(this.noise, 1, this.breeze);
-    this.loop(this.noise, 0.61, this.filter("bandpass", 150, 0.6, this.loud(0.35, this.beds.wind)));
-    this.loop(this.crickets(), 1, this.beds.crickets);
-    this.loop(this.birds(), 1, this.beds.birds);
-    this.loop(this.lapping(), 1, this.beds.water);
-    this.loop(this.hiss, 0.8, this.filter("bandpass", 620, 0.5, this.loud(0.5, this.beds.rush)));
-    this.loop(this.workshop(), 1, this.beds.hall);
     this.hold(NIGHT, 0.085, "triangle", 420, this.beds.night);
     this.hold(MORNING, 0.075, "triangle", 700, this.beds.morning);
     this.voices.push(...this.hold(HALL, 0.1, "sawtooth", 300, this.beds.hall));
+    this.workOut().catch((error: unknown) => {
+      if (!this.gone.signal.aborted) console.warn("A part of the valley can’t be heard.", error);
+    });
   }
 
   /** Something that hums at its place in the valley. */
@@ -197,14 +180,31 @@ export class Sound {
     return tone;
   }
 
-  private fill(seconds: number, channels: number, sample: (time: number) => number) {
+  /** `getChannelData` isn't used: some browsers go through all of a recording each time that somebody asks for it. */
+  private press(recording: Recording) {
     const { sampleRate } = this.context;
-    const buffer = this.context.createBuffer(channels, Math.round(seconds * sampleRate), sampleRate);
-    for (let channel = 0; channel < channels; channel++) {
-      const data = buffer.getChannelData(channel);
-      for (let i = 0; i < data.length; i++) data[i] = sample(i / sampleRate);
-    }
+    const buffer = this.context.createBuffer(recording.length, recording[0]?.length ?? 1, sampleRate);
+    for (const [channel, data] of recording.entries()) buffer.copyToChannel(data, channel);
     return buffer;
+  }
+
+  /** Works out everything that is far away, a little in each frame. Each part is heard as soon as it is there. */
+  private async workOut() {
+    const { beds, luck } = this;
+    const studio: Studio = { rate: this.context.sampleRate, luck, pace: createSparePace(this.gone.signal) };
+    const rumbling = this.press(await rumble(studio));
+    this.loop(rumbling, 1, this.breeze);
+    this.loop(rumbling, 0.61, this.filter("bandpass", 150, 0.6, this.loud(0.35, beds.wind)));
+    this.hiss = this.press(await hiss(studio));
+    this.loop(this.hiss, 0.8, this.filter("bandpass", 620, 0.5, this.loud(0.5, beds.rush)));
+    // The recordings of what somebody touches.
+    const { readSamples } = await import("./samples");
+    this.samples = await readSamples(this.context, studio.pace);
+    this.room.buffer = this.press(await echo(studio));
+    this.loop(this.press(await crickets(studio)), 1, beds.crickets);
+    this.loop(this.press(await lapping(studio)), 1, beds.water);
+    this.loop(this.press(await birds(studio)), 1, beds.birds);
+    this.loop(this.press(await workshop(studio)), 1, beds.hall);
   }
 
   private loop(buffer: AudioBuffer, rate: number, to: AudioNode) {
@@ -222,98 +222,6 @@ export class Sound {
     return notes.flatMap((note, index) =>
       [1, 1.0032].map((off) => this.tone(type, note * off, this.loud(loud / (1 + index * 0.45), soft))),
     );
-  }
-
-  /** Water at a shore: noise that comes and goes, never twice at the same time. */
-  private lapping() {
-    let soft = 0;
-    return this.fill(12, 2, (t) => {
-      soft += ((this.luck() * 2 - 1) * 0.6 - soft) * 0.11;
-      const swell =
-        Math.max(0, Math.sin((t * Math.PI) / 2)) ** 3 + 0.7 * Math.max(0, Math.sin((t * Math.PI) / 3 + 2)) ** 4;
-      return soft * (0.1 + swell * 0.6);
-    });
-  }
-
-  /** Five crickets. They sing the same six seconds again and again. */
-  private crickets() {
-    const insects = Array.from({ length: 5 }, () => ({
-      pitch: 3900 + this.luck() * 1100,
-      every: 6 / Math.round(5 + this.luck() * 6),
-      late: this.luck(),
-      loud: 0.25 + this.luck() * 0.75,
-      side: this.luck(),
-    }));
-    const { sampleRate } = this.context;
-    const buffer = this.context.createBuffer(2, 6 * sampleRate, sampleRate);
-    for (const { pitch, every, late, loud, side } of insects)
-      for (let channel = 0; channel < 2; channel++) {
-        const data = buffer.getChannelData(channel);
-        const share = loud * (channel ? side : 1 - side);
-        for (let i = 0; i < data.length; i++) {
-          const t = i / sampleRate;
-          const beat = ((t / every + late) % 1) * every;
-          if (beat > 0.2) continue;
-          const chirp = Math.sin((beat / 0.2) * Math.PI) * Math.max(0, Math.sin(beat * Math.PI * 2 * 34)) ** 2;
-          data[i] = (data[i] ?? 0) + Math.sin(t * Math.PI * 2 * pitch) * chirp * share * 0.2;
-        }
-      }
-    return buffer;
-  }
-
-  /** Many hands at work behind a wall: soft knocks, and none of them is sharp. */
-  private workshop() {
-    const { sampleRate } = this.context;
-    const buffer = this.context.createBuffer(2, 8 * sampleRate, sampleRate);
-    const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
-    const pitches = [164.81, 220, 246.94, 329.63, 369.99, 493.88];
-    for (let i = 0; i < 260; i++) {
-      const start = Math.floor(this.luck() * left.length);
-      const pitch = pitches[Math.floor(this.luck() * pitches.length)] ?? 220;
-      const [side, loud] = [this.luck(), this.luck() ** 2 * 0.07 + 0.008];
-      const length = Math.floor(sampleRate * (0.12 + this.luck() * 0.2));
-      for (let j = 0; j < length; j++) {
-        const swell = Math.min(1, j / (sampleRate * 0.012)) * Math.exp((-j / length) * 5);
-        const sample = Math.sin((j / sampleRate) * Math.PI * 2 * pitch) * swell * loud;
-        const at = (start + j) % left.length;
-        left[at] = (left[at] ?? 0) + sample * (1 - side);
-        right[at] = (right[at] ?? 0) + sample * side;
-      }
-    }
-    return buffer;
-  }
-
-  /** Four birds that answer each other, for the day. */
-  private birds() {
-    const { sampleRate } = this.context;
-    const long = 17;
-    const buffer = this.context.createBuffer(2, long * sampleRate, sampleRate);
-    for (let bird = 0; bird < 4; bird++) {
-      const [base, side, loud] = [2300 + this.luck() * 1500, this.luck(), 0.05 + this.luck() * 0.09];
-      const shape = Array.from({ length: 2 + Math.floor(this.luck() * 4) }, () => [
-        this.luck() * 900 - 300,
-        this.luck() * 1000 - 500,
-        0.05 + this.luck() * 0.09,
-      ]);
-      for (let call = 0; call < 3; call++) {
-        let start = (call + this.luck() * 0.8) * (long / 3.4) + bird * 0.7;
-        for (const [up = 0, bend = 0, lasts = 0.08] of shape) {
-          let turn = 0;
-          for (let i = 0; i < lasts * sampleRate; i++) {
-            const t = i / (lasts * sampleRate);
-            turn += (base + up + bend * t + 90 * Math.sin(t * 40)) / sampleRate;
-            const sample = Math.sin(turn * Math.PI * 2) * Math.sin(t * Math.PI) ** 2 * loud;
-            const at = Math.floor(start * sampleRate) + i;
-            for (let channel = 0; channel < 2; channel++) {
-              const data = buffer.getChannelData(channel);
-              if (at < data.length) data[at] = (data[at] ?? 0) + sample * (channel ? side : 1 - side);
-            }
-          }
-          start += lasts + 0.03 + this.luck() * 0.05;
-        }
-      }
-    }
-    return buffer;
   }
 
   /** Follows the valley. Called in every frame. */
@@ -643,6 +551,7 @@ export class Sound {
   }
 
   dispose() {
+    this.gone.abort();
     if (this.context instanceof AudioContext) void this.context.close();
   }
 }

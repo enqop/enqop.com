@@ -1,3 +1,5 @@
+import type { Pace } from "./pace";
+
 /**
  * The recordings: footsteps and knocks by Kenney (kenney.nl), and piano, vibraphone and marimba from the Versilian
  * Community Sample Library. Both are public domain (CC0). They are in the script, so they arrive with it.
@@ -10,10 +12,11 @@ const bytes = (address: string) => {
 };
 
 /** All of them by name, such as `grass-0` or `piano-262`, where the number of an instrument is its pitch. */
-export async function readSamples(context: BaseAudioContext) {
-  const entries = Object.entries(files).map(async ([path, address]) => {
-    const name = path.slice(path.lastIndexOf("/") + 1, -4);
-    return [name, await context.decodeAudioData(bytes(address))] as const;
-  });
-  return new Map(await Promise.all(entries));
+export async function readSamples(context: BaseAudioContext, pace: Pace) {
+  const samples = new Map<string, AudioBuffer>();
+  for (const [path, address] of Object.entries(files)) {
+    await pace();
+    samples.set(path.slice(path.lastIndexOf("/") + 1, -4), await context.decodeAudioData(bytes(address)));
+  }
+  return samples;
 }
